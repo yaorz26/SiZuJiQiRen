@@ -1,0 +1,32 @@
+name: Dual Go2 field (Humble loopback)
+on:
+  push:
+    branches: [codex/dual-go2-field]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  field:
+    runs-on: ubuntu-22.04
+    container: ros:humble-ros-base-jammy
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and exercise installed nodes without robot access
+        shell: bash
+        run: |
+          set -eo pipefail
+          apt-get update -qq
+          apt-get install -y -qq git python3-scipy python3-pytest ros-humble-tf2-ros-py ros-humble-rmw-cyclonedds-cpp ros-humble-rosidl-generator-dds-idl
+          mkdir -p /tmp/dual-ws/src
+          git clone --quiet https://github.com/unitreerobotics/unitree_ros2.git /tmp/unitree
+          git -C /tmp/unitree checkout -q 668d1ec5a05d1c38d3306bdca7d59f2ba3581a88
+          ln -s /tmp/unitree/cyclonedds_ws/src/unitree/{unitree_api,unitree_go} /tmp/dual-ws/src/
+          ln -s "$GITHUB_WORKSPACE/src/go2_exploration" /tmp/dual-ws/src/
+          source /opt/ros/humble/setup.bash
+          cd /tmp/dual-ws
+          export CMAKE_BUILD_PARALLEL_LEVEL=2 MAKEFLAGS=-j2
+          colcon build --packages-select unitree_api unitree_go go2_exploration --cmake-args -DBUILD_TESTING=OFF
+          source install/setup.bash
+          cd "$GITHUB_WORKSPACE"
+          python3 -m pytest -q src/go2_exploration/test/{test_dual_field,test_dual_ros_smoke,test_velocity_bridge}.py

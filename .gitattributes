@@ -5,3 +5,7 @@ vendor/ros_humble_sophus/** linguist-vendored -whitespace
 # Preserve field evidence and the checksummed index byte-for-byte across platforms.
 docs/evidence/2026-11-18/** -text whitespace=-blank-at-eof
 docs/data_inventory_2026-11-18.csv -text
+
+# ROS entry points are also copied directly from Windows to Ubuntu.
+scripts/dual_field.sh text eol=lf
+src/go2_exploration/scripts/*.py text eol=lf

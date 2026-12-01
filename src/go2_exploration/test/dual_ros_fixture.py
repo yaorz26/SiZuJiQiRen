@@ -1,0 +1,75 @@
+"""Local synthetic map, cloud and TF for one ROS domain in the hardware-free smoke."""
+import json
+import math
+from pathlib import Path
+import struct
+import sys
+import time
+
+import rclpy
+from geometry_msgs.msg import TransformStamped, Twist
+from nav_msgs.msg import OccupancyGrid
+from sensor_msgs.msg import PointCloud2, PointField
+from std_msgs.msg import String
+from std_srvs.srv import Trigger
+from rclpy.qos import QoSProfile, DurabilityPolicy
+from tf2_ros import TransformBroadcaster
+
+
+def main():
+    role,folder=sys.argv[1:]
+    root=Path(folder)
+    rclpy.init()
+    n=rclpy.create_node('fixture')
+    tf=TransformBroadcaster(n)
+    maps=n.create_publisher(OccupancyGrid,'/map',QoSProfile(depth=1,durability=DurabilityPolicy.TRANSIENT_LOCAL))
+    clouds=n.create_publisher(PointCloud2,'/go2/slam/cloud_base',1)
+    client=n.create_client(Trigger,'/dual_field/anchor')
+    state={}
+    vel=[]
+    n.create_subscription(String,'/dual_field/status',lambda m:state.update(json.loads(m.data)),1)
+    n.create_subscription(Twist,'/dual_field/velocity_preview',lambda m:vel.append((m.linear.x,m.angular.z)),1)
+    got_map=[]
+    n.create_subscription(OccupancyGrid,'/dual_field/map',lambda m:got_map.append((m.header.frame_id,len(m.data))),1)
+    g=OccupancyGrid()
+    g.header.frame_id='map'
+    g.info.resolution=.1
+    g.info.width,g.info.height=80,60
+    g.info.origin.orientation.w=1.
+    g.data=[0 if 1<=r<38 and 1<=c<79 else -1 for r in range(60) for c in range(80)]
+    t=TransformStamped()
+    t.header.frame_id='map'
+    t.child_frame_id='base_link'
+    t.transform.translation.x=1.5 if role=='r1' else 6.5
+    t.transform.translation.y=1.5
+    t.transform.rotation.z=t.transform.rotation.w=math.sqrt(.5)
+    cloud=PointCloud2()
+    cloud.header.frame_id='base_link'
+    cloud.height,cloud.width=1,12
+    cloud.point_step,cloud.row_step=12,144
+    cloud.fields=[PointField(name=k,offset=i*4,datatype=7,count=1) for i,k in enumerate('xyz')]
+    cloud.data=b''.join(struct.pack('<fff',2*math.cos(math.radians(a)),2*math.sin(math.radians(a)),0.) for a in range(-165,180,30))
+    pending=None
+    count=0
+    deadline=time.monotonic()+55.
+    while time.monotonic()<deadline:
+        stamp=n.get_clock().now().to_msg()
+        g.header.stamp=t.header.stamp=cloud.header.stamp=stamp
+        tf.sendTransform(t)
+        clouds.publish(cloud)
+        if count%4==0:
+            maps.publish(g)
+        if not state.get('anchored') and client.service_is_ready() and (not pending or pending.done()) and count%8==0:
+            pending=client.call_async(Trigger.Request())
+        if (state.get('team_ready') and any(v!=(0.,0.) for v in vel[-5:]) and ('field',4800) in got_map):
+            assert n.count_publishers('/api/sport/request')==0 and n.count_publishers('/dual_field/cmd_vel')==0
+            (root/(role+'.ready')).touch()
+        if (root/'peer-gone').exists() and not state.get('team_ready',True) and vel[-3:]==[(0.,0.)]*3:
+            (root/(role+'.stopped')).touch()
+        rclpy.spin_once(n,timeout_sec=.015)
+        time.sleep(.035)
+        count+=1
+
+
+if __name__=='__main__':
+    main()

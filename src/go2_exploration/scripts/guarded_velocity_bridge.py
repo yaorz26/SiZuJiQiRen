@@ -15,6 +15,7 @@ from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from rclpy.signals import SignalHandlerOptions
 from std_srvs.srv import SetBool
+from std_msgs.msg import Bool
 from unitree_api.msg import Request
 from unitree_go.msg import LowState, WirelessController
 
@@ -37,7 +38,20 @@ class VelocityBridge(Node):
         super().__init__('guarded_velocity_bridge')
         physical = self.declare_parameter('hardware_output', False).value
         source = self.declare_parameter('handset_source', 'wirelesscontroller').value
-        if source not in ('wirelesscontroller', 'lowstate_preview'):
+        self.field_mode = ''
+        if source == 'lowstate_field':
+            from dual_permit import check_permit
+            self.field_mode = self.declare_parameter('field_mode', '').value
+            check_permit(self.declare_parameter('permit', '').value,
+                         self.declare_parameter('site', '').value,
+                         self.declare_parameter('role', '').value, self.field_mode)
+            if not physical:
+                raise ValueError('Use lowstate_preview for previews')
+        self.probe_axis = self.declare_parameter('probe_axis', 'crawl').value
+        if self.probe_axis not in ('crawl','forward','turn'):
+            raise ValueError('Unknown commissioning axis')
+        self.first_move = None
+        if source not in ('wirelesscontroller', 'lowstate_preview', 'lowstate_field'):
             raise ValueError('Unknown handset_source')
         if source == 'lowstate_preview' and physical:
             raise ValueError('LowState physical stopping behavior has not been verified; preview only')
@@ -51,12 +65,19 @@ class VelocityBridge(Node):
         if not physical and self.resolve_topic_name(output).endswith('/api/sport/request'):
             raise ValueError('Preview cannot be remapped to the Sport API')
         self.tx = self.create_publisher(Request, output, 1)
-        self.cmd_topic = '/go2/navigation/cmd_vel'
+        self.cmd_topic = self.declare_parameter('velocity_topic', '/go2/navigation/cmd_vel').value
+        if self.field_mode:
+            if self.cmd_topic != '/dual_field/cmd_vel':
+                raise ValueError('Field velocity must come from the local field adapter')
+            self.linear_limit = min(self.linear_limit, .10)
+            self.yaw_limit = min(self.yaw_limit, .25)
+            self.timeout = min(self.timeout, .35)
+        self.state_pub = self.create_publisher(Bool, '~/armed', 1)
         self.cmd_sub = None
         self.odom_sub = self.create_subscription(
             Odometry, '/utlidar/robot_odom', self.odometry, qos_profile_sensor_data)
         self.lowstate_tick = None
-        if source == 'lowstate_preview':
+        if source in ('lowstate_preview', 'lowstate_field'):
             self.rc_sub = self.create_subscription(
                 LowState, '/lf/lowstate', self.lowstate_handset, qos_profile_sensor_data)
         else:
@@ -127,6 +148,7 @@ class VelocityBridge(Node):
             self.cmd_sub = self.create_subscription(Twist, self.cmd_topic, self.command, 1)
             self.armed = True
             self.armed_at = time.monotonic()
+            self.first_move = None
             self.last_cmd = None
         resp.success = True
         resp.message = 'armed' if self.armed else 'disarmed'
@@ -148,9 +170,12 @@ class VelocityBridge(Node):
             self.get_logger().info('Disarmed: '+reason)
 
     def watchdog(self):
+        self.state_pub.publish(Bool(data=self.armed))
         if self.armed:
             now = time.monotonic()
-            if not self.inputs_ready(now) or self.count_publishers(self.cmd_topic) != 1:
+            if self.field_mode == 'probe' and self.first_move is not None and now-self.first_move >= .5:
+                self.disarm('probe deadline')
+            elif not self.inputs_ready(now) or self.count_publishers(self.cmd_topic) != 1:
                 self.disarm('input lost or ambiguous')
             elif self.last_cmd is None and now-self.armed_at > 5.:
                 self.disarm('no initial velocity command')
@@ -173,6 +198,19 @@ class VelocityBridge(Node):
                 any(v != 0. for v in (msg.linear.y, msg.linear.z, msg.angular.x, msg.angular.y))):
             self.disarm('invalid or unsupported velocity')
             return
+        if self.field_mode:
+            if vx < 0:
+                self.disarm('reverse disabled in dual field mode')
+                return
+            if self.field_mode == 'probe':
+                if ((self.probe_axis == 'turn' and (vx != 0. or wz < 0.)) or
+                    (self.probe_axis != 'turn' and wz != 0.) or
+                    (self.first_move is not None and (now-self.first_move >= .5 or (vx,wz)==(0.,0.)))):
+                    self.disarm('probe ended')
+                    return
+                vx = min(.06 if self.probe_axis=='crawl' else .10, vx)
+                if (vx or wz) and self.first_move is None:
+                    self.first_move = now
         self.last_cmd = now
         if vx == 0. and wz == 0.:
             self.send(STOP_MOVE)

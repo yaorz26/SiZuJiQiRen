@@ -1,0 +1,10 @@
+{
+  "width_m": 8.0,
+  "height_m": 6.0,
+  "split_x_m": 4.0,
+  "clearance_m": 0.65,
+  "robots": {
+    "r1": {"id": "EXAMPLE_LEFT", "start_xy_yaw_deg": [1.5, 1.5, 90]},
+    "r2": {"id": "EXAMPLE_RIGHT", "start_xy_yaw_deg": [6.5, 1.5, 90]}
+  }
+}
