@@ -30,13 +30,16 @@ def main():
     n.create_subscription(String,'/dual_field/status',lambda m:state.update(json.loads(m.data)),1)
     n.create_subscription(Twist,'/dual_field/velocity_preview',lambda m:vel.append((m.linear.x,m.angular.z)),1)
     got_map=[]
-    n.create_subscription(OccupancyGrid,'/dual_field/map',lambda m:got_map.append((m.header.frame_id,len(m.data))),1)
+    n.create_subscription(OccupancyGrid,'/dual_field/map',lambda m:got_map.append(m.data.count(0)) if m.header.frame_id=='field' and len(m.data)==4800 else None,1)
     g=OccupancyGrid()
     g.header.frame_id='map'
     g.info.resolution=.1
     g.info.width,g.info.height=80,60
     g.info.origin.orientation.w=1.
-    g.data=[0 if 1<=r<38 and 1<=c<79 else -1 for r in range(60) for c in range(80)]
+    # Fixture reveals more of its own half as its virtual base advances.
+    # It is deliberately not an independent SLAM accuracy benchmark.
+    yaw=math.pi/2
+    previous=time.monotonic()
     t=TransformStamped()
     t.header.frame_id='map'
     t.child_frame_id='base_link'
@@ -53,15 +56,30 @@ def main():
     count=0
     deadline=time.monotonic()+55.
     while time.monotonic()<deadline:
+        now=time.monotonic()
+        dt=min(.08,now-previous)
+        previous=now
+        if vel and state.get('team_ready'):
+            v,w=vel[-1]
+            yaw+=w*dt
+            t.transform.translation.x+=math.cos(yaw)*v*dt
+            t.transform.translation.y+=math.sin(yaw)*v*dt
+            t.transform.rotation.z=math.sin(yaw/2)
+            t.transform.rotation.w=math.cos(yaw/2)
         stamp=n.get_clock().now().to_msg()
         g.header.stamp=t.header.stamp=cloud.header.stamp=stamp
         tf.sendTransform(t)
         clouds.publish(cloud)
         if count%4==0:
+            edge=int((t.transform.translation.y+1.8)*10)
+            g.data=[100 if r==0 or c in (0,79) else
+                    0 if r<edge and (c<=42 if role=='r1' else c>=37) else -1
+                    for r in range(60) for c in range(80)]
             maps.publish(g)
         if not state.get('anchored') and client.service_is_ready() and (not pending or pending.done()) and count%8==0:
             pending=client.call_async(Trigger.Request())
-        if (state.get('team_ready') and any(v!=(0.,0.) for v in vel[-5:]) and ('field',4800) in got_map):
+        if (state.get('team_ready') and any(v!=(0.,0.) for v in vel[-5:]) and got_map and
+                t.transform.translation.y>1.70 and got_map[-1]>=got_map[0]+50):
             assert n.count_publishers('/api/sport/request')==0
             assert not any(k.startswith('/dual_field/') and k.endswith('/cmd_vel') for k,_ in n.get_topic_names_and_types())
             (root/(role+'.ready')).touch()

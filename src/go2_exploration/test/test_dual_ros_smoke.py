@@ -1,4 +1,4 @@
-"""Exercise the actual installed nodes across two isolated loopback DDS domains."""
+"""Both virtual bases follow preview velocities, expand the common map, then lose a peer."""
 import os
 from pathlib import Path
 import subprocess

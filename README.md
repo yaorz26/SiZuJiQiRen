@@ -10,6 +10,8 @@ TF 桥接、SLAM 启动配置和现场数据采集脚本。
 项目计划只维护 [docs/PLAN.md](docs/PLAN.md)；历史计划与指导见
 [归档目录](docs/archive/README.md)，不再作为行动依据。
 
+双 Go2 实机联调请从[双狗双电脑现场手册](docs/dual_field_manual.md)进入：先静止合图，再分别验收停车和低速分区探索。
+
 ## 获取代码
 
 ```bash
