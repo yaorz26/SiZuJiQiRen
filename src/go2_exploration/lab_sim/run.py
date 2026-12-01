@@ -125,6 +125,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True, help='New output directory on the experiment drive')
     parser.add_argument('--protocol', type=Path, default=PROTOCOL_FILE)
+    parser.add_argument('--room-profile', type=Path, help='Use continuous furnished-room geometry and sensor impairments')
     parser.add_argument('--pilot', action='store_true', help='Run all groups with the separate pilot seed 7')
     args = parser.parse_args()
     root = args.out.resolve()
@@ -132,6 +133,8 @@ def main():
         parser.error('create and verify the destination parent on the experiment drive first')
     root.mkdir(exist_ok=False)
     protocol = json.loads(args.protocol.read_text(encoding='utf-8'))
+    if args.room_profile:
+        protocol['room'] = json.loads(args.room_profile.read_text(encoding='utf-8'))
     write_json(root / 'protocol.json', protocol)
     seeds = [7] if args.pilot else protocol['seeds']
     groups = [(scene, strategy, False) for scene in protocol['scenes'] for strategy in STRATEGIES]
@@ -152,7 +155,10 @@ def main():
     write_csv(root / 'summary.csv', summary)
     write_csv(root / 'paired_differences.csv', paired)
     write_json(root / 'results.json', dict(trials=results, summary=summary, paired=paired))
-    write_json(root / 'manifest.json', manifest(args.protocol, seeds, results))
+    provenance = manifest(args.protocol, seeds, results)
+    if args.room_profile:
+        provenance['room_profile_sha256'] = hashlib.sha256(args.room_profile.read_bytes()).hexdigest()
+    write_json(root / 'manifest.json', provenance)
 
 
 if __name__ == '__main__':

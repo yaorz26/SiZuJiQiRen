@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import platform
 import subprocess
@@ -105,7 +106,7 @@ def aggregate(rows):
 def provenance(settings, seeds, count):
     folder = Path(__file__).resolve().parent
     paths = sorted(folder.glob('*.py')) + [settings]
-    paths.extend(folder.parent / 'lab_sim' / name for name in ('model.py', 'protocol.json', 'run.py'))
+    paths.extend(folder.parent / 'lab_sim' / name for name in ('model.py', 'protocol.json', 'run.py', 'room.py'))
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
     return dict(kind='simulation_with_scripted_trajectories', revision=revision, seeds=seeds, trials=count,
                 command=[sys.executable, '-m', __spec__.name, *sys.argv[1:]], system=platform.platform(),
@@ -119,6 +120,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--protocol', type=Path, default=PROTOCOL)
+    parser.add_argument('--room-profile', type=Path)
     parser.add_argument('--pilot', action='store_true')
     args = parser.parse_args()
     root = args.out.resolve()
@@ -126,6 +128,8 @@ def main():
         parser.error('choose an existing parent on the experiment drive')
     root.mkdir(exist_ok=False)
     cfg = read_settings(args.protocol)
+    if args.room_profile:
+        cfg['room'] = json.loads(args.room_profile.read_text(encoding='utf-8'))
     write_json(root / 'protocol.json', cfg)
     seeds = [7] if args.pilot else cfg['seeds']
     trials = []
@@ -145,6 +149,10 @@ def main():
                 final = choice['estimates'] if choice['chosen'] else None
                 maps = map_data(records, lidar, lab, truth, local, final)
                 row = dict(run=f'{folder.name}/{mode}', scene=scene, seed=seed, **metrics, **map_scores(maps))
+                if args.room_profile:
+                    ranges = np.array([scan.ranges for stream in records for scan in stream])
+                    row.update(missing_beam_fraction=float(np.isnan(ranges).mean()),
+                               missed_scans=int(np.isnan(ranges).all(axis=1).sum()))
                 save_variant(folder / mode, row, matches, choice, maps, truth)
                 trials.append(row)
                 print(f'{row["run"]}: {row["correct_edges"]} correct / {row["false_edges"]} false loop(s), '
@@ -153,7 +161,10 @@ def main():
     write_csv(root / 'trials.csv', trials)
     write_csv(root / 'summary.csv', summary)
     write_json(root / 'results.json', dict(trials=trials, summary=summary))
-    write_json(root / 'manifest.json', provenance(args.protocol, seeds, len(trials)))
+    manifest = provenance(args.protocol, seeds, len(trials))
+    if args.room_profile:
+        manifest['room_profile_sha256'] = hashlib.sha256(args.room_profile.read_bytes()).hexdigest()
+    write_json(root / 'manifest.json', manifest)
 
 
 if __name__ == '__main__':

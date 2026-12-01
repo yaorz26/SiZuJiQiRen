@@ -18,13 +18,17 @@ class Mapper:
         return np.unique(y[keep] * width + x[keep])
 
     def update(self, obs, pose):
-        alpha = self.angles + pose[2]
+        valid = np.isfinite(obs.ranges)
+        if not valid.any():
+            return
+        ranges, returns = obs.ranges[valid], obs.returns[valid]
+        alpha = self.angles[valid] + pose[2]
         directions = np.column_stack((np.cos(alpha), np.sin(alpha)))
         step = self.cell / 3
-        distance = np.arange(0, obs.ranges.max() + step, step)
+        distance = np.arange(0, ranges.max() + step, step)
         cloud = pose[:2] + directions[:, None] * distance[None, :, None]
-        free_mask = distance[None, :] <= obs.ranges[:, None] - np.where(obs.returns, .075, 0)[:, None]
-        hit = pose[:2] + directions[obs.returns] * obs.ranges[obs.returns, None]
+        free_mask = distance[None, :] <= ranges[:, None] - np.where(returns, .075, 0)[:, None]
+        hit = pose[:2] + directions[returns] * ranges[returns, None]
         hit_ids = self.ids(hit)
         free_ids = np.setdiff1d(self.ids(cloud[free_mask]), hit_ids, assume_unique=True)
         values = self.grid.ravel()

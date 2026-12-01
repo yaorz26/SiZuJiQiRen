@@ -1,0 +1,61 @@
+import json
+from types import SimpleNamespace
+
+import numpy as np
+
+from src.go2_exploration.lab_sim.model import LocalMap, read_protocol
+from src.go2_exploration.lab_sim.room import ROOM_PROFILE, RoomLab, RoomLidar, Surface
+from src.go2_exploration.lab_sim.simulate import Simulation
+from src.go2_exploration.lab_slam.mapping import Mapper
+from src.go2_exploration.lab_slam.records import Observation
+
+
+def room_settings():
+    protocol = read_protocol()
+    profile = json.loads(ROOM_PROFILE.read_text(encoding='utf-8'))
+    return protocol, profile
+
+
+def test_analytic_ray_hits_rotated_partition_not_behind_it():
+    protocol, profile = room_settings()
+    wall = Surface('partition', (2., 0.), (2., .2), np.pi / 2)
+    rear = Surface('cabinet', (4., 0.), (.2, 2.))
+    lab = SimpleNamespace(surfaces=[wall, rear], resolution=.15)
+    lidar = RoomLidar(lab, protocol, profile)
+    pose = np.array([[0., 0., 0.], [0., 2., 0.], [0., 0., 0.]])
+    dirs = np.array([[1., 0.], [1., 0.], [-1., 0.]])
+    distance, _, _ = lidar.raycast(pose, dirs, ())
+    np.testing.assert_allclose(distance, [1.9, np.inf, np.inf])
+
+
+def test_missing_rays_leave_space_unknown_in_both_mapping_pipelines():
+    protocol, profile = room_settings()
+    lab = RoomLab(protocol, 'branches', profile)
+    lidar = RoomLidar(lab, protocol, profile)
+    x, y = lab.starts[0]
+    pose = np.array([(x+.5)*lab.resolution, (y+.5)*lab.resolution, 0.])
+    ranges, hits, _ = lidar.scan_pose(pose, pose, 10.2, np.random.default_rng(4), 0.)
+    assert np.isnan(ranges).all() and not hits.any()
+    local = LocalMap(lab, lab.frames[0])
+    lidar.observe_pose(local, pose, ranges, hits)
+    assert not local.evidence.any()
+    mapper = Mapper(lidar.angles, lab.resolution)
+    mapper.update(Observation(np.zeros(3), ranges, hits), pose)
+    assert not mapper.grid.any()
+    ranges[0] = lidar.maximum
+    mapper.update(Observation(np.zeros(3), ranges, hits), pose)
+    assert mapper.grid.min() < 0
+
+
+def test_delayed_snapshot_cannot_overwrite_newer_snapshot():
+    protocol, profile = room_settings()
+    protocol['room'] = profile
+    sim = Simulation(protocol, 'branches', 'auction', 11)
+    after = np.ones_like(sim.delivered[0])
+    sim.map_queue = [(5, 4, 0, after), (6, 0, 0, np.zeros_like(after))]
+    sim.tick = 5
+    sim.receive_maps()
+    sim.tick = 6
+    sim.receive_maps()
+    np.testing.assert_array_equal(sim.delivered[0], after)
+    assert sim.maps_received == 1 and sim.discarded_stale_maps == 1

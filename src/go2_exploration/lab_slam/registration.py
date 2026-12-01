@@ -21,11 +21,14 @@ class Match:
 
 def features(observation, angles, maximum):
     ranges = observation.ranges
-    measured = ranges[observation.returns]
-    theta = angles[observation.returns]
+    valid = np.isfinite(ranges)
+    hits = observation.returns & valid
+    measured = ranges[hits]
+    theta = angles[hits]
     points = measured[:, None] * np.stack((np.cos(theta), np.sin(theta)), axis=-1)
-    bearing_signature = np.abs(np.fft.rfft(ranges / maximum))[1:15] / len(ranges)
-    histogram, _ = np.histogram(np.clip(ranges / maximum, 0, 1), bins=12, range=(0, 1))
+    filled = ranges if valid.all() else np.where(valid, ranges, np.median(ranges[valid]) if valid.any() else maximum)
+    bearing_signature = np.abs(np.fft.rfft(filled / maximum))[1:15] / len(ranges)
+    histogram, _ = np.histogram(np.clip(ranges[valid] / maximum, 0, 1), bins=12, range=(0, 1))
     descriptor = np.r_[2.5 * bearing_signature, histogram / len(ranges)]
     return points, descriptor
 
