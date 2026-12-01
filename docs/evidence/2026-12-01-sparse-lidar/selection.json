@@ -1,0 +1,52 @@
+{
+  "exploration_total": 35,
+  "slam_total": 25,
+  "selected": [
+    {
+      "case": "常态链路探索",
+      "run": "branches__auction__s11__nominal",
+      "seed": 11,
+      "t90_s": 40.8,
+      "final_coverage": 0.9714055577929923,
+      "occupied_iou": 0.47123893805309736,
+      "lidar_offline_scans": 8,
+      "r2_ate_m": null,
+      "correct_edges": null,
+      "false_edges": null
+    },
+    {
+      "case": "断链下协同探索",
+      "run": "branches__auction__s55__outage",
+      "seed": 55,
+      "t90_s": 40.2,
+      "final_coverage": 0.9838904550946436,
+      "occupied_iou": 0.4826086956521739,
+      "lidar_offline_scans": 9,
+      "r2_ate_m": null,
+      "correct_edges": null,
+      "false_edges": null
+    },
+    {
+      "case": "共同重访 SLAM",
+      "run": "revisit__s11/vote",
+      "seed": 11,
+      "t90_s": null,
+      "final_coverage": null,
+      "occupied_iou": 0.18592528236316247,
+      "lidar_offline_scans": 2,
+      "r2_ate_m": 0.5459031406766521,
+      "correct_edges": 8,
+      "false_edges": 0
+    }
+  ],
+  "cloud_example": {
+    "robot": 1,
+    "source_frame_time_s": 11.6,
+    "window_end_s": 12.0,
+    "source_frames": 9,
+    "single_frame_points": 45,
+    "window_points": 386,
+    "fine_grid_cell_m": 0.03
+  },
+  "selection_rule": "gait_showcase.examples: require t90, two moving robots and lidar dropout for both exploration conditions; rank by IoU, coverage, time and seed. Require true loop(s), zero false loops and lidar dropout for revisit vote; rank by R2 ATE, IoU and seed."
+}

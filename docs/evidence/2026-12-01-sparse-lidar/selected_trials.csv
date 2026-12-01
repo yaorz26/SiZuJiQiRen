@@ -1,0 +1,4 @@
+﻿case,run,seed,t90_s,final_coverage,occupied_iou,lidar_offline_scans,r2_ate_m,correct_edges,false_edges
+常态链路探索,branches__auction__s11__nominal,11,40.8,0.9714055577929923,0.47123893805309736,8,,,
+断链下协同探索,branches__auction__s55__outage,55,40.2,0.9838904550946436,0.4826086956521739,9,,,
+共同重访 SLAM,revisit__s11/vote,11,,,0.18592528236316247,2,0.5459031406766521,8,0

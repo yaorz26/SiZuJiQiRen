@@ -1,0 +1,81 @@
+{
+  "data_kind": "planar_simulation",
+  "command": [
+    "D:\\yaorz\\tools\\python_new\\python.exe",
+    "-m",
+    "src.go2_exploration.lab_sim.run",
+    "--room-profile",
+    "src/go2_exploration/lab_sim/sparse_room_profile.json",
+    "--out",
+    "E:/unitree_go2/simulation/dual_robot_lab/sparse-exploration-2026-12-01"
+  ],
+  "revision": "a45d3ed097689d0388ea8bed22533e7ae225bcdc",
+  "changed_tracked_sources": [],
+  "seeds": [
+    11,
+    22,
+    33,
+    44,
+    55
+  ],
+  "trial_count": 35,
+  "system": "Windows-11-10.0.26200-SP0",
+  "python": "3.13.7",
+  "numpy": "2.4.4",
+  "scipy": "1.17.1",
+  "sources": [
+    {
+      "name": "__init__.py",
+      "sha256": "a5fc5f5c54fe79bf836985a9ee7cd67b0677ff8e7c83452961f34ca00634f008"
+    },
+    {
+      "name": "gait_showcase.py",
+      "sha256": "f804f819d9ade6c83e376a2e81da9318c2924af49a6199f9b1dea526224d34d9"
+    },
+    {
+      "name": "model.py",
+      "sha256": "2da49e3953d3439237d04f84ee7a4864df8552e5f7410f029db016f57325e06e"
+    },
+    {
+      "name": "plots.py",
+      "sha256": "d64987265a4572013494d410ebd05f62bf4660d32b50fb7310a34920ce278829"
+    },
+    {
+      "name": "replay.py",
+      "sha256": "7c286d1f16baa0c38de9e7b2550cbd77b45230a56de4edc51dc986318669b96e"
+    },
+    {
+      "name": "room.py",
+      "sha256": "b5212a22d133cf7df938094b8483b02e9ffb9c76b2bcfa1c9502fef825a7aa0a"
+    },
+    {
+      "name": "room_report.py",
+      "sha256": "91307366915eae9725bf948fcee0c02eb00d7e6de06c0c7abc02155048caadba"
+    },
+    {
+      "name": "run.py",
+      "sha256": "3b0eef5a868054f67cb475786dc3ece5710f9ce9550b5d661cd30411a5013634"
+    },
+    {
+      "name": "simulate.py",
+      "sha256": "9a542470bea9a3132691f303567816732b25560357c2ca1cc5c671a1a760fdb2"
+    },
+    {
+      "name": "sparse_scan.py",
+      "sha256": "124138e5579a9ea3986a7820e75ef94869f28f09a56470a48f8cb25af188f518"
+    },
+    {
+      "name": "strategy.py",
+      "sha256": "d5c67c34f9630c6237d278b9402f3b1c97666c6c139fe281f7947947b5251ac2"
+    },
+    {
+      "name": "frontiers.py",
+      "sha256": "7aa360f60f421d53b48062809643b801d490af93b3d689d48bca90bea137bfc2"
+    },
+    {
+      "name": "protocol.json",
+      "sha256": "e1f8461ebfed240fe270c23a3e41f6ca2db5dd42448ec8f82c74ca782ae72b36"
+    }
+  ],
+  "room_profile_sha256": "fd723be917f43aadec61edf08dd0997e8775df9a5781def94b606ecf691f830c"
+}

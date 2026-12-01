@@ -1,0 +1,25 @@
+{
+  "topic": "/utlidar/cloud_base",
+  "frame": "base_link",
+  "range_m": [
+    0.2,
+    2.4
+  ],
+  "height_m": [
+    -0.2,
+    1.0
+  ],
+  "sector_width_degrees": 5,
+  "inputs": {
+    "static": {
+      "file": "/mnt/e/unitree_go2/experiments/2026-11-18_two_boxes_go2_replacement_01/two_boxes_static_gap86_184933_57204/bag/bag_0.db3",
+      "sha256": "8dd0f8ce801ffc45db0222f011ff24817db775527e135835dee4db2038c1f7ac",
+      "frames": 926
+    },
+    "moving": {
+      "file": "/mnt/e/unitree_go2/experiments/2026-11-18_two_boxes_go2_replacement_01/two_boxes_dynamic_gap86_190437_58794/bag/bag_0.db3",
+      "sha256": "facc415199d0ba038a370f68a0ca199e708e07e1e211ca80cb23af3e1b18ea57",
+      "frames": 995
+    }
+  }
+}

@@ -1,0 +1,5 @@
+﻿source,frames,points_p10,points_p50,points_p90,sectors_p10,sectors_p50,sectors_p90
+go2_static,926,50.0,67.0,105.0,5.0,7.0,9.0
+go2_moving,995,57.0,95.0,129.0,7.0,10.0,16.0
+simulation_exploration,94851,16.0,42.0,67.0,3.0,7.0,9.0
+simulation_slam,8586,19.0,43.0,67.0,4.0,7.0,9.0

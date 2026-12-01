@@ -3,7 +3,7 @@
 面向 Ubuntu / ROS 2 Humble 的 Go2 实验工作区，包含状态记录、点云处理、
 TF 桥接、SLAM 启动配置和现场数据采集脚本。
 
-结项主线为[增强房间双机二维协同探索与分布式 SLAM](docs/closure_furnished_lab.md)。
+结项主线为[增强房间双机二维协同探索与分布式 SLAM](docs/closure_sparse_lidar.md)。
 报告汇总增强房间的 35 次探索与 25 次 SLAM 仿真，含图件、结果表和复现入口。
 原始理想场景和上一版 SLAM 对照见[历史基线归档](docs/archive/2026-12-01-ideal-baselines/README.md)。
 
