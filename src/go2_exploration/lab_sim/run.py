@@ -13,6 +13,7 @@ import numpy as np
 import scipy
 
 from .model import PROTOCOL_FILE, occupancy
+from .room import read_room_profile
 from .simulate import STRATEGIES, Simulation
 
 
@@ -42,6 +43,8 @@ def save_trial(folder, sim, metrics):
     write_json(folder / 'metrics.json', metrics)
     write_csv(folder / 'timeseries.csv', sim.timeseries)
     write_csv(folder / 'trajectory.csv', sim.trajectory)
+    if sim.sensor_status:
+        write_csv(folder / 'lidar_status.csv', sim.sensor_status)
     write_csv(folder / 'goals.csv', sim.events,
               ('time_s', 'robot', 'event', 'goal_col', 'goal_row', 'score', 'source'))
     time_s, robot, x, y, yaw, ranges, hits = zip(*sim.scans)
@@ -134,7 +137,7 @@ def main():
     root.mkdir(exist_ok=False)
     protocol = json.loads(args.protocol.read_text(encoding='utf-8'))
     if args.room_profile:
-        protocol['room'] = json.loads(args.room_profile.read_text(encoding='utf-8'))
+        protocol['room'] = read_room_profile(args.room_profile)
     write_json(root / 'protocol.json', protocol)
     seeds = [7] if args.pilot else protocol['seeds']
     groups = [(scene, strategy, False) for scene in protocol['scenes'] for strategy in STRATEGIES]

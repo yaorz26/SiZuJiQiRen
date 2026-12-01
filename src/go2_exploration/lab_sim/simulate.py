@@ -7,7 +7,7 @@ import math
 import numpy as np
 
 from .model import Lab, Lidar, LocalMap, occupancy
-from .room import RoomLab, RoomLidar, obstructed
+from .room import LidarLink, RoomLab, RoomLidar, gait_offset, obstructed
 from .strategy import eligible_bids
 
 
@@ -34,6 +34,11 @@ class Robot:
     range_bias: float = 0.
     pose_error: np.ndarray = field(default_factory=lambda: np.zeros(3))
     route_position: tuple | None = None
+    lidar_link: LidarLink | None = None
+    gait_phase: float = 0.
+    body_offset: np.ndarray = field(default_factory=lambda: np.zeros(2))
+    body_yaw: float = 0.
+    travel_m: float = 0.
 
 
 class Simulation:
@@ -44,6 +49,8 @@ class Simulation:
             raise ValueError('Outage trials require the designated auction scene')
         self.protocol = protocol
         self.room = protocol.get('room')
+        self.gait = self.room.get('gait') if self.room else None
+        continuity = self.room['sensor'].get('continuity') if self.room else None
         self.lab = RoomLab(protocol, scene, self.room) if self.room else Lab(protocol, scene)
         self.strategy = strategy
         self.scene = scene
@@ -60,6 +67,10 @@ class Simulation:
                        for i, frame in enumerate(self.lab.frames[:count])]
         for robot in self.robots:
             robot.bearing = robot.heading * np.pi / 2
+            if self.gait:
+                robot.gait_phase = np.random.default_rng([seed, robot.number, 39]).uniform(-np.pi, np.pi)
+            if continuity:
+                robot.lidar_link = LidarLink(continuity, np.random.default_rng([seed, robot.number, 40]))
         self.link_rngs = [np.random.default_rng([seed, robot.number, 37]) for robot in self.robots]
         self.movement_rngs = [np.random.default_rng([seed, robot.number, 38]) for robot in self.robots]
         self.delivered = np.zeros((count, *self.lab.occupied.shape), dtype=np.int16)
@@ -68,6 +79,7 @@ class Simulation:
         self.trajectory = []
         self.timeseries = []
         self.scans = []
+        self.sensor_status = []
         self.snapshots = []
         self.maps_received = 0
         self.maps_missed = 0
@@ -112,20 +124,28 @@ class Simulation:
             self.clear_goal(robot, 'released_reconnect')
 
     def sample(self, robot):
-        x, y = robot.position
-        pose = np.array([(x + .5) * self.resolution, (y + .5) * self.resolution, robot.bearing])
+        pose = np.r_[self.position_m(robot), robot.bearing + robot.body_yaw]
         if self.room:
             previous = robot.previous_scan if robot.previous_scan is not None else pose
-            peer_centers = [(np.array(peer.position) + .5) * self.resolution for peer in self.robots if peer is not robot]
+            peer_centers = [self.position_m(peer) for peer in self.robots if peer is not robot]
             obstacles = self.lab.moving_obstacles(self.time, peer_centers)
             ranges, hits, robot.range_bias = self.lidar.scan_pose(pose, previous, self.time, robot.rng,
-                                                                 robot.range_bias, obstacles)
+                                                                 robot.range_bias, obstacles, robot.lidar_link)
             self.lidar.observe_pose(robot.mapping, pose + robot.pose_error, ranges, hits)
             robot.previous_scan = pose
         else:
             ranges, hits = self.lidar.scan(robot.position, robot.heading, robot.rng)
             self.lidar.observe(robot.mapping, robot.position, robot.heading, ranges, hits)
         self.scans.append((self.time, robot.number, *pose, ranges, hits))
+        if robot.lidar_link is not None:
+            self.sensor_status.append(dict(time_s=self.time, robot=robot.number,
+                                           online=robot.lidar_link.until_s is None,
+                                           range_bias_m=robot.lidar_link.range_bias,
+                                           bearing_bias_rad=robot.lidar_link.bearing_bias,
+                                           valid_beams=int(np.isfinite(ranges).sum())))
+
+    def position_m(self, robot):
+        return (np.array(robot.position) + .5) * self.resolution + robot.body_offset
 
     def share_maps(self):
         for robot in self.robots:
@@ -161,7 +181,7 @@ class Simulation:
         self.map_queue = pending
 
     def estimated_cell(self, robot):
-        correction = np.rint(robot.pose_error[:2] / self.resolution).astype(int)
+        correction = np.rint((robot.pose_error[:2] + robot.body_offset) / self.resolution).astype(int)
         cell = np.clip(np.array(robot.position) + correction, (0, 0), (self.lab.width - 1, self.lab.height - 1))
         return tuple(cell)
 
@@ -217,13 +237,26 @@ class Simulation:
             if rng.random() < cfg['stall_probability']:
                 self.motion_stalls += 1
                 return
-        other_positions = [peer.position for peer in self.robots if peer is not robot]
-        peer_blocked = any(math.dist((x, y), peer) * self.resolution < 2 * self.radius + .06
-                           for peer in other_positions)
         safe = 0 <= x < self.lab.width and 0 <= y < self.lab.height and self.lab.safe[y, x]
-        if safe and self.room:
-            point = (np.array([x, y]) + .5) * self.resolution
-            safe = not obstructed(self.lab.moving_obstacles(self.time), point, self.radius)
+        point = (np.array([x, y]) + .5) * self.resolution
+        if self.gait:
+            offset, yaw = gait_offset(heading, robot.travel_cells + 1, robot.gait_phase, self.gait)
+            start, target = self.position_m(robot), point + offset
+            safe = safe and self.lab.clear_step(start, target, self.radius, self.time)
+            segment = target - start
+            peer_blocked = False
+            for peer in self.robots:
+                if peer is robot:
+                    continue
+                delta = self.position_m(peer) - start
+                closest = float(np.clip(delta @ segment / max(segment @ segment, 1e-12), 0., 1.))
+                peer_blocked |= np.linalg.norm(delta - closest * segment) < 2 * self.radius + .06
+        else:
+            other_positions = [peer.position for peer in self.robots if peer is not robot]
+            peer_blocked = any(math.dist((x, y), peer) * self.resolution < 2 * self.radius + .06
+                               for peer in other_positions)
+            if safe and self.room:
+                safe = not obstructed(self.lab.moving_obstacles(self.time), point, self.radius)
         if not safe or peer_blocked:
             robot.static_holds += int(not safe)
             robot.peer_holds += int(peer_blocked)
@@ -235,6 +268,9 @@ class Simulation:
         robot.heading = heading
         robot.bearing = robot.bearing if self.room else heading * np.pi / 2
         robot.position = (x, y)
+        if self.gait:
+            robot.body_offset, robot.body_yaw = offset, yaw
+            robot.travel_m += float(np.linalg.norm(segment))
         if self.room:
             sigmas = [cfg['pose_step_m'], cfg['pose_step_m'], cfg['yaw_step_error_rad']]
             robot.pose_error = cfg['pose_memory'] * robot.pose_error + rng.normal(0., sigmas)
@@ -242,6 +278,9 @@ class Simulation:
         robot.blocked = 0
         if not robot.route:
             self.clear_goal(robot, 'reached')
+
+    def distance(self, robot):
+        return robot.travel_m if self.gait else robot.travel_cells * self.resolution
 
     def record(self, shared_grid):
         covered = (shared_grid >= 0) & self.lab.reachable
@@ -256,19 +295,28 @@ class Simulation:
             free_recall=float(classified_free.sum() / self.lab.reachable.sum()),
             occupied_iou=float((estimated & truth).sum() / (estimated | truth).sum()),
             overlap_fraction=float(overlap / known_any) if overlap is not None and known_any else None,
-            distance_m=sum(robot.travel_cells for robot in self.robots) * self.resolution,
+            distance_m=(sum(self.distance(robot) for robot in self.robots) if self.gait
+                        else sum(robot.travel_cells for robot in self.robots) * self.resolution),
             robots_online=sum(self.online.values()), maps_received=self.maps_received,
             maps_missed=self.maps_missed))
         for robot in self.robots:
-            x, y = robot.position
+            x, y = self.position_m(robot)
+            bearing = robot.bearing + robot.body_yaw
+            gait = {}
+            if self.gait:
+                nominal = (np.array(robot.position) + .5) * self.resolution
+                angle = robot.heading * np.pi / 2
+                gait = dict(nominal_x_m=nominal[0], nominal_y_m=nominal[1],
+                            lateral_offset_m=float(robot.body_offset @ [-np.sin(angle), np.cos(angle)]))
             self.trajectory.append(dict(time_s=self.time, robot=robot.number,
-                                        x_m=(x + .5) * self.resolution, y_m=(y + .5) * self.resolution,
-                                        yaw_rad=robot.bearing, online=self.online[robot.number],
-                                        **(dict(estimated_x_m=(x + .5) * self.resolution + robot.pose_error[0],
-                                                estimated_y_m=(y + .5) * self.resolution + robot.pose_error[1],
-                                                estimated_yaw_rad=robot.bearing+robot.pose_error[2]) if self.room else {})))
+                                        x_m=x, y_m=y, yaw_rad=bearing, online=self.online[robot.number],
+                                        **(dict(estimated_x_m=x + robot.pose_error[0],
+                                                estimated_y_m=y + robot.pose_error[1],
+                                                estimated_yaw_rad=bearing+robot.pose_error[2]) if self.room else {}),
+                                        **gait))
         if len(self.robots) == 2:
-            separation = math.dist(*(robot.position for robot in self.robots)) * self.resolution
+            separation = (math.dist(*(self.position_m(robot) for robot in self.robots)) if self.gait else
+                          math.dist(*(robot.position for robot in self.robots)) * self.resolution)
             self.min_separation = min(self.min_separation, separation)
 
     def run(self, on_map=None):
@@ -313,9 +361,8 @@ class Simulation:
                     final_free_recall=last['free_recall'], final_occupied_iou=last['occupied_iou'],
                     coverage_auc_fraction=coverage_auc / (len(self.timeseries) - 1),
                     final_overlap_fraction=last['overlap_fraction'], distance_m=last['distance_m'],
-                    robot_1_distance_m=self.robots[0].travel_cells * self.resolution,
-                    robot_2_distance_m=(self.robots[1].travel_cells * self.resolution
-                                        if len(self.robots) == 2 else None),
+                    robot_1_distance_m=self.distance(self.robots[0]),
+                    robot_2_distance_m=self.distance(self.robots[1]) if len(self.robots) == 2 else None,
                     min_separation_m=self.min_separation if len(self.robots) == 2 else None,
                     goals_assigned=sum(e['event'] == 'assigned' for e in self.events),
                     goals_reached=sum(e['event'] == 'reached' for e in self.events),
@@ -330,4 +377,11 @@ class Simulation:
                            missed_scans=int(np.isnan(ranges).all(axis=1).sum()),
                            stale_maps=self.discarded_stale_maps, pending_maps=len(self.map_queue),
                            motion_stalls=self.motion_stalls)
+        if self.sensor_status:
+            metrics.update(lidar_offline_scans=sum(not sample['online'] for sample in self.sensor_status),
+                           max_range_drift_m=max(abs(sample['range_bias_m']) for sample in self.sensor_status),
+                           max_bearing_drift_deg=float(np.rad2deg(max(abs(sample['bearing_bias_rad'])
+                                                                    for sample in self.sensor_status))))
+        if self.gait:
+            metrics['max_lateral_offset_m'] = max(abs(row['lateral_offset_m']) for row in self.trajectory)
         return metrics

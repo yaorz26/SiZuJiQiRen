@@ -2,7 +2,6 @@
 
 import argparse
 import hashlib
-import json
 from pathlib import Path
 import platform
 import subprocess
@@ -12,6 +11,7 @@ import numpy as np
 import scipy
 
 from ..lab_sim.model import occupancy
+from ..lab_sim.room import read_room_profile
 from ..lab_sim.run import write_csv, write_json
 from .experiment import collect, measure, variant
 from .mapping import Mapper, render
@@ -52,7 +52,7 @@ def map_scores(maps):
                 map_occupied_iou=float((reference_wall & predicted_wall).sum() / (reference_wall | predicted_wall).sum()))
 
 
-def save_inputs(folder, lidar, streams, truth, odometry, local):
+def save_inputs(folder, lidar, streams, truth, odometry, local, sensor_status=False):
     data = dict(angles_rad=lidar.angles)
     for index, observations in enumerate(streams, 1):
         data[f'r{index}_increments'] = np.array([row.increment for row in observations])
@@ -61,6 +61,9 @@ def save_inputs(folder, lidar, streams, truth, odometry, local):
         data[f'r{index}_truth'] = truth[index - 1]
         data[f'r{index}_odometry'] = odometry[index - 1]
         data[f'r{index}_local'] = local[index - 1]
+        if sensor_status:
+            for field in ('sensor_online', 'range_bias_m', 'bearing_bias_rad'):
+                data[f'r{index}_{field}'] = np.array([getattr(row, field) for row in observations])
     np.savez_compressed(folder / 'observations.npz', **data)
 
 
@@ -129,9 +132,10 @@ def main():
     root.mkdir(exist_ok=False)
     cfg = read_settings(args.protocol)
     if args.room_profile:
-        cfg['room'] = json.loads(args.room_profile.read_text(encoding='utf-8'))
+        cfg['room'] = read_room_profile(args.room_profile)
     write_json(root / 'protocol.json', cfg)
     seeds = [7] if args.pilot else cfg['seeds']
+    using_link = bool(cfg.get('room', {}).get('sensor', {}).get('continuity'))
     trials = []
     for scene in cfg['routes']:
         for seed in seeds:
@@ -140,7 +144,7 @@ def main():
             lab, lidar, records, truth = capture(cfg, scene, seed)
             peers, local, progression = collect(records, lidar, cfg, lab.resolution)
             odometry = [np.array(peer.odometry) for peer in peers]
-            save_inputs(folder, lidar, records, truth, odometry, local)
+            save_inputs(folder, lidar, records, truth, odometry, local, using_link)
             cache = []
             cases = ('single', 'vote', 'outage') if scene == 'revisit' else ('single', 'vote')
             for mode in cases:
@@ -153,6 +157,12 @@ def main():
                     ranges = np.array([scan.ranges for stream in records for scan in stream])
                     row.update(missing_beam_fraction=float(np.isnan(ranges).mean()),
                                missed_scans=int(np.isnan(ranges).all(axis=1).sum()))
+                if using_link:
+                    samples = [scan for stream in records for scan in stream]
+                    row.update(lidar_offline_scans=sum(not scan.sensor_online for scan in samples),
+                               max_range_drift_m=max(abs(scan.range_bias_m) for scan in samples),
+                               max_bearing_drift_deg=float(np.rad2deg(max(abs(scan.bearing_bias_rad)
+                                                                          for scan in samples))))
                 save_variant(folder / mode, row, matches, choice, maps, truth)
                 trials.append(row)
                 print(f'{row["run"]}: {row["correct_edges"]} correct / {row["false_edges"]} false loop(s), '

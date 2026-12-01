@@ -1,6 +1,7 @@
 """Continuous room geometry and an imperfect planar lidar for the lab benchmark."""
 
 from dataclasses import dataclass
+import json
 from pathlib import Path
 
 import numpy as np
@@ -10,6 +11,56 @@ from .model import Lab
 
 
 ROOM_PROFILE = Path(__file__).with_name('room_profile.json')
+
+
+def read_room_profile(path):
+    profile = json.loads(path.read_text(encoding='utf-8'))
+    base_name = profile.pop('base_profile', None)
+    if base_name is None:
+        return profile
+    base = json.loads(path.with_name(base_name).read_text(encoding='utf-8'))
+    for key, value in profile.items():
+        base[key] = {**base[key], **value} if isinstance(base.get(key), dict) and isinstance(value, dict) else value
+    return base
+
+
+@dataclass
+class LidarLink:
+    """A robot-local sensor stream with bounded drift and burst dropouts."""
+
+    cfg: dict
+    rng: np.random.Generator
+    range_bias: float = 0.
+    bearing_bias: float = 0.
+    until_s: float | None = None
+
+    def advance(self, seconds):
+        self.range_bias = self.drift(self.range_bias, 'range_step_m', 'range_limit_m')
+        self.bearing_bias = self.drift(self.bearing_bias, 'bearing_step_rad', 'bearing_limit_rad')
+        if self.until_s is not None:
+            if seconds < self.until_s:
+                return False
+            self.until_s = None
+            return True
+        if seconds >= self.cfg['earliest_s'] and self.rng.random() < self.cfg['burst_probability_per_scan']:
+            self.until_s = seconds + self.rng.uniform(*self.cfg['duration_s'])
+            return False
+        return True
+
+    def drift(self, current, step_key, limit_key):
+        limit = self.cfg[limit_key]
+        return float(np.clip(self.cfg['memory'] * current + self.rng.normal(0., self.cfg[step_key]), -limit, limit))
+
+
+def gait_offset(heading, steps, phase, cfg):
+    """Small fore-aft and lateral body oscillation relative to discrete waypoints."""
+    angle = heading * np.pi / 2
+    forward = np.array([np.cos(angle), np.sin(angle)])
+    lateral = np.array([-forward[1], forward[0]])
+    cycle = phase + steps * cfg['phase_step_rad']
+    offset = (cfg['lateral_m'] * np.sin(cycle) * lateral
+              + cfg['forward_m'] * np.sin(cycle + np.pi / 4) * forward)
+    return offset, cfg['yaw_rad'] * np.sin(cycle - np.pi / 6)
 
 
 @dataclass(frozen=True)
@@ -40,6 +91,7 @@ class RoomLab(Lab):
             extent = self.resolution * size * rng.uniform(.92, 1.04, 2)
             yaw = np.deg2rad(rng.uniform(-profile['box_yaw_deg'], profile['box_yaw_deg']))
             self.surfaces.append(Surface('carton', tuple(center), tuple(extent), yaw, .83))
+        self.collision_surfaces = RoomLidar.pack(self.surfaces)[:3] if 'gait' in profile else None
         floor = (self.cells_xy + .5) * self.resolution
         self.occupied.fill(False)
         self.safe.fill(True)
@@ -62,6 +114,18 @@ class RoomLab(Lab):
             center = (1 - fraction) * np.array(cart['start_m']) + fraction * np.array(cart['end_m'])
             objects.append(Surface('moving_cart', tuple(center), tuple(cart['size_m']), reflectivity=.88))
         return objects
+
+    def clear_step(self, start, stop, radius, seconds):
+        center, half, rotations = self.collision_surfaces
+        moving = self.moving_obstacles(seconds)
+        if moving:
+            center, half, rotations = [np.concatenate((static, dynamic)) for static, dynamic in
+                                       zip((center, half, rotations), RoomLidar.pack(moving)[:3], strict=True)]
+        segments = max(1, int(np.ceil(np.linalg.norm(stop - start) / .035)))
+        samples = np.linspace(start, stop, segments + 1)
+        offset = np.einsum('nsi,sji->nsj', samples[:, None] - center, rotations)
+        distance = np.linalg.norm(np.maximum(np.abs(offset) - half, 0.), axis=-1)
+        return bool(np.all(distance >= radius + .0175))
 
 
 class RoomLidar:
@@ -104,18 +168,25 @@ class RoomLidar:
         incidence = np.abs(velocity[beam, which, normal])
         return distance[beam, which], incidence, reflectivity[which]
 
-    def scan_pose(self, pose, previous, seconds, rng, bias, dynamic=()):
+    def scan_pose(self, pose, previous, seconds, rng, bias, dynamic=(), link=None):
         cfg = self.profile
+        if link is not None:
+            if not link.advance(seconds):
+                return np.full(len(self.angles), np.nan), np.zeros(len(self.angles), dtype=bool), link.range_bias
+            bias = link.range_bias
         fraction = np.linspace(-cfg['sweep_fraction'], 0., len(self.angles))
         movement = pose - previous
         movement[2] = (movement[2] + np.pi) % (2 * np.pi) - np.pi
         poses = pose + fraction[:, None] * movement
         angle = self.angles + poses[:, 2] + rng.normal(0, cfg['bearing_sd_rad'], len(self.angles))
+        if link is not None:
+            angle += link.bearing_bias
         direction = np.stack((np.cos(angle), np.sin(angle)), axis=1)
         distance, incidence, albedo = self.raycast(poses, direction, dynamic)
         hit = distance <= self.maximum
         clipped = np.minimum(distance, self.maximum)
-        bias = cfg['bias_memory'] * bias + rng.normal(0, cfg['bias_step_m'])
+        if link is None:
+            bias = cfg['bias_memory'] * bias + rng.normal(0, cfg['bias_step_m'])
         sd = cfg['range_floor_sd_m'] + cfg['range_sd_per_m'] * clipped
         noise = bias + rng.normal(0, sd)
         lost = hit & (rng.random(len(hit)) < (1 - albedo + cfg['grazing_loss'] * (1 - incidence) ** 2))

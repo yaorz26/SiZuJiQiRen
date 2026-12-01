@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from ..lab_sim.model import Lab, Lidar, read_protocol
-from ..lab_sim.room import RoomLab, RoomLidar
+from ..lab_sim.room import LidarLink, RoomLab, RoomLidar, gait_offset
 from .se2 import between, wrap
 
 
@@ -19,6 +19,9 @@ class Observation:
     increment: np.ndarray
     ranges: np.ndarray
     returns: np.ndarray
+    sensor_online: bool = True
+    range_bias_m: float = 0.
+    bearing_bias_rad: float = 0.
 
 
 def sample_route(waypoints, stride, lab):
@@ -46,6 +49,8 @@ def capture(protocol, scene, seed):
     base = read_protocol()
     base['lidar_range_m'] = protocol['lidar_range_m']
     room = protocol.get('room')
+    gait = room.get('gait') if room else None
+    continuity = room['sensor'].get('continuity') if room else None
     lab = RoomLab(base, 'branches', room) if room else Lab(base, 'branches')
     lidar = RoomLidar(lab, base, room) if room else Lidar(lab, base)
     all_records, all_truth = [], []
@@ -54,13 +59,25 @@ def capture(protocol, scene, seed):
         range_rng = np.random.default_rng([seed, robot + 1, 1])
         odometry_rng = np.random.default_rng([seed, robot + 1, 2])
         movement_rng = np.random.default_rng([seed, robot + 1, 3])
+        link = LidarLink(continuity, np.random.default_rng([seed, robot + 1, 40])) if continuity else None
         records, truth = [], []
         lidar_bias = 0.
         odom_bias = 0.
         gait_phase = movement_rng.uniform(-np.pi, np.pi)
+        lattice_steps = 0
         for index, (x, y, heading) in enumerate(route):
             pose = np.array([(x + .5) * lab.resolution, (y + .5) * lab.resolution, wrap(heading * np.pi / 2)])
-            if room:
+            if gait and index:
+                px, py, _ = route[index - 1]
+                moved = abs(x - px) + abs(y - py)
+                lattice_steps += moved
+                offset, yaw = gait_offset(heading, lattice_steps, gait_phase, gait)
+                if not moved:
+                    pose[:2] = truth[-1][:2]
+                elif lab.clear_step(truth[-1][:2], pose[:2] + offset, base['robot_radius_m'], -1.):
+                    pose[:2] += offset
+                pose[2] = wrap(pose[2] + yaw)
+            elif room and not gait:
                 pose[:2] += .026 * np.sin(gait_phase + index * np.array([.93, 1.37]))
                 pose[2] = wrap(pose[2] + .028 * np.sin(gait_phase + index * .64))
             step = np.zeros(3)
@@ -80,10 +97,12 @@ def capture(protocol, scene, seed):
                 seconds = index * protocol['scan_period_s']
                 previous = truth[-1] if truth else pose
                 ranges, returns, lidar_bias = lidar.scan_pose(pose, previous, seconds, range_rng, lidar_bias,
-                                                              lab.moving_obstacles(seconds))
+                                                              lab.moving_obstacles(seconds), link)
             else:
                 ranges, returns = lidar.scan((x, y), heading, range_rng)
-            records.append(Observation(step, ranges, returns))
+            records.append(Observation(step, ranges, returns,
+                                       link.until_s is None if link else True,
+                                       link.range_bias if link else 0., link.bearing_bias if link else 0.))
             truth.append(pose)
         all_records.append(records)
         all_truth.append(np.array(truth))
