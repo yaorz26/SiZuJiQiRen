@@ -13,6 +13,7 @@ import scipy
 from ..lab_sim.model import occupancy
 from ..lab_sim.room import read_room_profile
 from ..lab_sim.run import write_csv, write_json
+from ..lab_sim.sparse_scan import save_packets
 from .experiment import collect, measure, variant
 from .mapping import Mapper, render
 from .records import capture, PROTOCOL, read_settings
@@ -52,8 +53,9 @@ def map_scores(maps):
                 map_occupied_iou=float((reference_wall & predicted_wall).sum() / (reference_wall | predicted_wall).sum()))
 
 
-def save_inputs(folder, lidar, streams, truth, odometry, local, sensor_status=False):
+def save_inputs(folder, lidar, streams, truth, odometry, local, sensor_status=False, period=.6):
     data = dict(angles_rad=lidar.angles)
+    raw = []
     for index, observations in enumerate(streams, 1):
         data[f'r{index}_increments'] = np.array([row.increment for row in observations])
         data[f'r{index}_ranges'] = np.array([row.ranges for row in observations])
@@ -64,7 +66,11 @@ def save_inputs(folder, lidar, streams, truth, odometry, local, sensor_status=Fa
         if sensor_status:
             for field in ('sensor_online', 'range_bias_m', 'bearing_bias_rad'):
                 data[f'r{index}_{field}'] = np.array([getattr(row, field) for row in observations])
+        raw.extend((i * period, index, row.sensor_online, row.packet)
+                   for i, row in enumerate(observations) if row.packet is not None)
     np.savez_compressed(folder / 'observations.npz', **data)
+    if raw:
+        save_packets(folder / 'lidar_raw.npz', raw)
 
 
 def save_variant(folder, metrics, matches, choice, maps, truth):
@@ -109,7 +115,7 @@ def aggregate(rows):
 def provenance(settings, seeds, count):
     folder = Path(__file__).resolve().parent
     paths = sorted(folder.glob('*.py')) + [settings]
-    paths.extend(folder.parent / 'lab_sim' / name for name in ('model.py', 'protocol.json', 'run.py', 'room.py'))
+    paths.extend(folder.parent / 'lab_sim' / name for name in ('model.py', 'protocol.json', 'run.py', 'room.py', 'sparse_scan.py'))
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
     return dict(kind='simulation_with_scripted_trajectories', revision=revision, seeds=seeds, trials=count,
                 command=[sys.executable, '-m', __spec__.name, *sys.argv[1:]], system=platform.platform(),
@@ -144,7 +150,7 @@ def main():
             lab, lidar, records, truth = capture(cfg, scene, seed)
             peers, local, progression = collect(records, lidar, cfg, lab.resolution)
             odometry = [np.array(peer.odometry) for peer in peers]
-            save_inputs(folder, lidar, records, truth, odometry, local, using_link)
+            save_inputs(folder, lidar, records, truth, odometry, local, using_link, cfg['scan_period_s'])
             cache = []
             cases = ('single', 'vote', 'outage') if scene == 'revisit' else ('single', 'vote')
             for mode in cases:

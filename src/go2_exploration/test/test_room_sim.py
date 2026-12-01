@@ -89,3 +89,22 @@ def test_body_oscillation_rotates_with_direction_and_sweep_catches_an_obstacle()
     assert np.count_nonzero(along_x) == 2
     lab = RoomLab(protocol, 'branches', profile)
     assert not lab.clear_step(np.array([4.85, 2.5]), np.array([6.05, 2.5]), .24, 0.)
+
+
+def test_clustered_frames_accumulate_and_disconnect_without_filling_unknown():
+    protocol, _ = room_settings()
+    profile = read_room_profile(ROOM_PROFILE.with_name('sparse_room_profile.json'))
+    lab = RoomLab(protocol, 'branches', profile)
+    lidar = RoomLidar(lab, protocol, profile)
+    cfg = dict(profile['sensor']['continuity'], earliest_s=1., burst_probability_per_scan=1.)
+    link = LidarLink(cfg, np.random.default_rng(11))
+    pose = np.array([3.975, .975, 0.])
+    noise = np.random.default_rng(4)
+    ranges, hits, _ = lidar.scan_pose(pose, pose, 0., noise, 0., link=link, attitude=(.025, -.02))
+    packet = link.last_packet
+    assert len(packet.counts) == 9 and packet.counts.sum() == len(packet.xyz)
+    assert packet.counts.min() >= 0 and packet.counts.max() < len(lidar.angles)
+    assert packet.roll_pitch_rad == (.025, -.02)
+    assert hits.any() and np.isnan(ranges).any()
+    ranges, hits, _ = lidar.scan_pose(pose, pose, 1.2, noise, 0., link=link)
+    assert not link.last_packet.counts.any() and np.isnan(ranges).all() and not hits.any()

@@ -8,6 +8,7 @@ import numpy as np
 
 from .model import Lab, Lidar, LocalMap, occupancy
 from .room import LidarLink, RoomLab, RoomLidar, gait_offset, obstructed
+from .sparse_scan import attitude_at_step
 from .strategy import eligible_bids
 
 
@@ -71,6 +72,8 @@ class Simulation:
                 robot.gait_phase = np.random.default_rng([seed, robot.number, 39]).uniform(-np.pi, np.pi)
             if continuity:
                 robot.lidar_link = LidarLink(continuity, np.random.default_rng([seed, robot.number, 40]))
+                if self.lidar.cluster:
+                    robot.lidar_link.scan_phase = robot.gait_phase
         self.link_rngs = [np.random.default_rng([seed, robot.number, 37]) for robot in self.robots]
         self.movement_rngs = [np.random.default_rng([seed, robot.number, 38]) for robot in self.robots]
         self.delivered = np.zeros((count, *self.lab.occupied.shape), dtype=np.int16)
@@ -80,6 +83,7 @@ class Simulation:
         self.timeseries = []
         self.scans = []
         self.sensor_status = []
+        self.raw_lidar = []
         self.snapshots = []
         self.maps_received = 0
         self.maps_missed = 0
@@ -129,8 +133,11 @@ class Simulation:
             previous = robot.previous_scan if robot.previous_scan is not None else pose
             peer_centers = [self.position_m(peer) for peer in self.robots if peer is not robot]
             obstacles = self.lab.moving_obstacles(self.time, peer_centers)
+            attitude = attitude_at_step(robot.gait_phase, robot.travel_cells, self.gait) if self.lidar.cluster else (0., 0.)
             ranges, hits, robot.range_bias = self.lidar.scan_pose(pose, previous, self.time, robot.rng,
-                                                                 robot.range_bias, obstacles, robot.lidar_link)
+                                                                 robot.range_bias, obstacles, robot.lidar_link,
+                                                                 interval=self.step_s * self.protocol['scan_period_ticks'],
+                                                                 attitude=attitude)
             self.lidar.observe_pose(robot.mapping, pose + robot.pose_error, ranges, hits)
             robot.previous_scan = pose
         else:
@@ -138,6 +145,9 @@ class Simulation:
             self.lidar.observe(robot.mapping, robot.position, robot.heading, ranges, hits)
         self.scans.append((self.time, robot.number, *pose, ranges, hits))
         if robot.lidar_link is not None:
+            if robot.lidar_link.last_packet is not None:
+                self.raw_lidar.append((self.time, robot.number, robot.lidar_link.until_s is None,
+                                       robot.lidar_link.last_packet))
             self.sensor_status.append(dict(time_s=self.time, robot=robot.number,
                                            online=robot.lidar_link.until_s is None,
                                            range_bias_m=robot.lidar_link.range_bias,

@@ -15,6 +15,7 @@ import scipy
 from .model import PROTOCOL_FILE, occupancy
 from .room import read_room_profile
 from .simulate import STRATEGIES, Simulation
+from .sparse_scan import save_packets
 
 
 def write_csv(path, rows, fields=None):
@@ -45,6 +46,8 @@ def save_trial(folder, sim, metrics):
     write_csv(folder / 'trajectory.csv', sim.trajectory)
     if sim.sensor_status:
         write_csv(folder / 'lidar_status.csv', sim.sensor_status)
+    if sim.raw_lidar:
+        save_packets(folder / 'lidar_raw.npz', sim.raw_lidar)
     write_csv(folder / 'goals.csv', sim.events,
               ('time_s', 'robot', 'event', 'goal_col', 'goal_row', 'score', 'source'))
     time_s, robot, x, y, yaw, ranges, hits = zip(*sim.scans)

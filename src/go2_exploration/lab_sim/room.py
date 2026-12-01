@@ -8,6 +8,7 @@ import numpy as np
 from scipy import ndimage
 
 from .model import Lab
+from .sparse_scan import collect_packet, Packet
 
 
 ROOM_PROFILE = Path(__file__).with_name('room_profile.json')
@@ -18,7 +19,7 @@ def read_room_profile(path):
     base_name = profile.pop('base_profile', None)
     if base_name is None:
         return profile
-    base = json.loads(path.with_name(base_name).read_text(encoding='utf-8'))
+    base = read_room_profile(path.with_name(base_name))
     for key, value in profile.items():
         base[key] = {**base[key], **value} if isinstance(base.get(key), dict) and isinstance(value, dict) else value
     return base
@@ -33,6 +34,8 @@ class LidarLink:
     range_bias: float = 0.
     bearing_bias: float = 0.
     until_s: float | None = None
+    scan_phase: float = 0.
+    last_packet: Packet | None = None
 
     def advance(self, seconds):
         self.range_bias = self.drift(self.range_bias, 'range_step_m', 'range_limit_m')
@@ -134,6 +137,7 @@ class RoomLidar:
         self.maximum = protocol['lidar_range_m']
         self.angles = np.linspace(-np.pi, np.pi, protocol['lidar_beams'], endpoint=False)
         self.profile = profile['sensor']
+        self.cluster = self.profile.get('clustered_returns')
         self.distances = np.arange(0, self.maximum + lab.resolution / 6, lab.resolution / 3)
         self.static = self.pack(lab.surfaces)
 
@@ -145,7 +149,7 @@ class RoomLidar:
         rotation = np.stack((np.cos(yaw), np.sin(yaw), -np.sin(yaw), np.cos(yaw)), axis=-1).reshape(-1, 2, 2)
         return center, half, rotation, np.array([s.reflectivity for s in surfaces])
 
-    def raycast(self, poses, directions, dynamic):
+    def raycast(self, poses, directions, dynamic, with_surface=False):
         parameters = self.static
         if dynamic:
             parameters = tuple(np.concatenate((static, extra)) for static, extra in zip(parameters, self.pack(dynamic)))
@@ -166,12 +170,18 @@ class RoomLidar:
         which = distance.argmin(axis=1)
         normal = near[beam, which].argmax(axis=1)
         incidence = np.abs(velocity[beam, which, normal])
-        return distance[beam, which], incidence, reflectivity[which]
+        result = distance[beam, which], incidence, reflectivity[which]
+        return (*result, which) if with_surface else result
 
-    def scan_pose(self, pose, previous, seconds, rng, bias, dynamic=(), link=None):
+    def scan_pose(self, pose, previous, seconds, rng, bias, dynamic=(), link=None, interval=.6, attitude=(0., 0.)):
         cfg = self.profile
         if link is not None:
-            if not link.advance(seconds):
+            online = link.advance(seconds)
+            if self.cluster:
+                points, link.last_packet = collect_packet(self, pose, previous, rng, dynamic, link,
+                                                          interval, attitude, online)
+                return (*points, link.range_bias)
+            if not online:
                 return np.full(len(self.angles), np.nan), np.zeros(len(self.angles), dtype=bool), link.range_bias
             bias = link.range_bias
         fraction = np.linspace(-cfg['sweep_fraction'], 0., len(self.angles))

@@ -8,6 +8,7 @@ import numpy as np
 
 from ..lab_sim.model import Lab, Lidar, read_protocol
 from ..lab_sim.room import LidarLink, RoomLab, RoomLidar, gait_offset
+from ..lab_sim.sparse_scan import Packet, attitude_at_step
 from .se2 import between, wrap
 
 
@@ -22,6 +23,7 @@ class Observation:
     sensor_online: bool = True
     range_bias_m: float = 0.
     bearing_bias_rad: float = 0.
+    packet: Packet | None = None
 
 
 def sample_route(waypoints, stride, lab):
@@ -64,6 +66,8 @@ def capture(protocol, scene, seed):
         lidar_bias = 0.
         odom_bias = 0.
         gait_phase = movement_rng.uniform(-np.pi, np.pi)
+        if room and lidar.cluster:
+            link.scan_phase = gait_phase
         lattice_steps = 0
         for index, (x, y, heading) in enumerate(route):
             pose = np.array([(x + .5) * lab.resolution, (y + .5) * lab.resolution, wrap(heading * np.pi / 2)])
@@ -96,13 +100,16 @@ def capture(protocol, scene, seed):
             if room:
                 seconds = index * protocol['scan_period_s']
                 previous = truth[-1] if truth else pose
+                attitude = attitude_at_step(gait_phase, lattice_steps, gait) if lidar.cluster else (0., 0.)
                 ranges, returns, lidar_bias = lidar.scan_pose(pose, previous, seconds, range_rng, lidar_bias,
-                                                              lab.moving_obstacles(seconds), link)
+                                                              lab.moving_obstacles(seconds), link,
+                                                              interval=protocol['scan_period_s'], attitude=attitude)
             else:
                 ranges, returns = lidar.scan((x, y), heading, range_rng)
             records.append(Observation(step, ranges, returns,
                                        link.until_s is None if link else True,
-                                       link.range_bias if link else 0., link.bearing_bias if link else 0.))
+                                       link.range_bias if link else 0., link.bearing_bias if link else 0.,
+                                       link.last_packet if link else None))
             truth.append(pose)
         all_records.append(records)
         all_truth.append(np.array(truth))
