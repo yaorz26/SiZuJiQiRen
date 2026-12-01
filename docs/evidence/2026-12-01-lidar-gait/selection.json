@@ -1,0 +1,53 @@
+{
+  "exploration_total": 35,
+  "slam_total": 25,
+  "selected": [
+    {
+      "case": "常态链路探索",
+      "run_id": "branches__auction__s11__nominal",
+      "seed": 11,
+      "lidar_offline_scans": 25,
+      "max_range_drift_m": 0.042,
+      "max_bearing_drift_deg": 0.9167324722093172,
+      "lateral_offset_m": 0.0359999962834086,
+      "t90_s": 39.9,
+      "final_coverage": 0.9681836488119211,
+      "occupied_iou": 0.5338983050847458,
+      "r2_ate_m": null,
+      "correct_edges": null,
+      "false_edges": null
+    },
+    {
+      "case": "断链下协同探索",
+      "run_id": "branches__auction__s11__outage",
+      "seed": 11,
+      "lidar_offline_scans": 25,
+      "max_range_drift_m": 0.042,
+      "max_bearing_drift_deg": 0.9167324722093172,
+      "lateral_offset_m": 0.03599944959298118,
+      "t90_s": 38.4,
+      "final_coverage": 0.9645590012082159,
+      "occupied_iou": 0.5453446191051995,
+      "r2_ate_m": null,
+      "correct_edges": null,
+      "false_edges": null
+    },
+    {
+      "case": "共同重访 SLAM",
+      "run_id": "revisit__s11/vote",
+      "seed": 11,
+      "lidar_offline_scans": 10,
+      "max_range_drift_m": 0.042,
+      "max_bearing_drift_deg": 0.8253933703543443,
+      "lateral_offset_m": null,
+      "t90_s": null,
+      "final_coverage": null,
+      "occupied_iou": 0.08976377952755905,
+      "r2_ate_m": 1.0099524012408363,
+      "correct_edges": 8,
+      "false_edges": 0
+    }
+  ],
+  "exploration_rule": "t90 attained, both robots moved, lidar outage; rank by IoU, coverage, t90, seed",
+  "slam_rule": "revisit vote, at least one correct loop, zero false loops, lidar outage; rank by R2 ATE, IoU, seed"
+}

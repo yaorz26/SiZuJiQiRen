@@ -2,6 +2,8 @@
 
 在 9.60 × 7.20 m 的虚拟实验室中保留原有纸箱迷宫，加入带门洞的隔墙、贴墙柜、桌腿和一只倾斜纸箱。纸箱中心最多偏移 5.5 cm、朝向最多偏转 8°，模拟摆放误差。射线在连续平面几何上计算首次遮挡，建图仍以 0.15 m 栅格表达。[房间参数](../src/go2_exploration/lab_sim/room_profile.json) · [场景平面图](evidence/2026-12-01-furnished-lab/17_furnished_room_layout.png)
 
+[雷达间歇断线和斜向横摆展示](closure_lidar_gait.md)使用同一增强房间追加复跑，选取三个表现较好的案例供答辩展示，并保留全量记录供复核。
+
 正式数据为增强房间中的 35 次协同探索与 25 次分布式 SLAM。两套实验均以种子 11、22、33、44、55 重新完整运行，逐字节复核了 594 个结果文件，包括雷达、轨迹、事件、地图、回环记录和结果表。[全量复跑核验](evidence/2026-12-01-furnished-lab/verification.json) · [原始理想场景归档](archive/2026-12-01-ideal-baselines/README.md)
 
 ## 仿真条件

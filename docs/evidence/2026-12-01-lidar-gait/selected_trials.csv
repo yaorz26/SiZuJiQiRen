@@ -1,0 +1,4 @@
+﻿case,run_id,seed,lidar_offline_scans,max_range_drift_m,max_bearing_drift_deg,lateral_offset_m,t90_s,final_coverage,occupied_iou,r2_ate_m,correct_edges,false_edges
+常态链路探索,branches__auction__s11__nominal,11,25,0.042,0.9167324722093172,0.0359999962834086,39.9,0.9681836488119211,0.5338983050847458,,,
+断链下协同探索,branches__auction__s11__outage,11,25,0.042,0.9167324722093172,0.03599944959298118,38.4,0.9645590012082159,0.5453446191051995,,,
+共同重访 SLAM,revisit__s11/vote,11,10,0.042,0.8253933703543443,,,,0.08976377952755905,1.0099524012408363,8,0

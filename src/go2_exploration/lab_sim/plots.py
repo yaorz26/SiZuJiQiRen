@@ -58,12 +58,7 @@ class Figures:
         return self.root / 'runs' / f'{scene}__{strategy}__s{self.seed:02d}__{network}'
 
     def save(self, fig, name, title, note, footer='双机结项实验  /  二维仿真数据'):
-        fig.text(.045, .958, title, va='top', fontsize=20, fontweight='bold')
-        fig.text(.046, .901, note, va='top', color=MUTED, fontsize=10)
-        fig.text(.046, .022, footer, color=MUTED, fontsize=9)
-        fig.savefig(self.out / f'{name}.png', dpi=185)
-        fig.savefig(self.out / f'{name}.svg')
-        plt.close(fig)
+        save_figure(self.out, fig, name, title, note, footer)
 
     def layout(self):
         fig, axes = plt.subplots(1, 2, figsize=(12.6, 6.0))
@@ -289,6 +284,15 @@ class Figures:
 def read_rows(path):
     with path.open(encoding='utf-8-sig', newline='') as stream:
         return list(csv.DictReader(stream))
+
+
+def save_figure(out, fig, name, title, note, footer):
+    fig.text(.045, .958, title, va='top', fontsize=20, fontweight='bold')
+    fig.text(.046, .901, note, va='top', color=MUTED, fontsize=10)
+    fig.text(.046, .022, footer, color=MUTED, fontsize=9)
+    fig.savefig(out / f'{name}.png', dpi=185)
+    fig.savefig(out / f'{name}.svg')
+    plt.close(fig)
 
 
 def geometry(ax, lab):
