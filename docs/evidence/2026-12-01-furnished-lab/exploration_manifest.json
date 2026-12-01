@@ -1,0 +1,69 @@
+{
+  "data_kind": "planar_simulation",
+  "command": [
+    "D:\\yaorz\\tools\\python_new\\python.exe",
+    "-m",
+    "src.go2_exploration.lab_sim.run",
+    "--room-profile",
+    "src/go2_exploration/lab_sim/room_profile.json",
+    "--out",
+    "E:\\unitree_go2\\simulation\\dual_robot_lab\\furnished-exploration-2026-12-01"
+  ],
+  "revision": "6fcb687b71492c11254e18dd35aaf926bd5c36b4",
+  "changed_tracked_sources": [],
+  "seeds": [
+    11,
+    22,
+    33,
+    44,
+    55
+  ],
+  "trial_count": 35,
+  "system": "Windows-11-10.0.26200-SP0",
+  "python": "3.13.7",
+  "numpy": "2.4.4",
+  "scipy": "1.17.1",
+  "sources": [
+    {
+      "name": "__init__.py",
+      "sha256": "a5fc5f5c54fe79bf836985a9ee7cd67b0677ff8e7c83452961f34ca00634f008"
+    },
+    {
+      "name": "model.py",
+      "sha256": "2da49e3953d3439237d04f84ee7a4864df8552e5f7410f029db016f57325e06e"
+    },
+    {
+      "name": "plots.py",
+      "sha256": "9608640ef131a731b8be4af616b9675873d7dc2579125eaa9710a4cde6a18730"
+    },
+    {
+      "name": "replay.py",
+      "sha256": "d4d04928966deb2b071da0b0502c8eee96a6f170ae69e17bdaa18b9d7b949b71"
+    },
+    {
+      "name": "room.py",
+      "sha256": "131a4dd7d2acdb1b13e2da3e9a568676340b385bab2ae8828b2e752ef09bac11"
+    },
+    {
+      "name": "run.py",
+      "sha256": "c12cf87398b8b9357eb19ffac3bcdc33856301132f820b65e9e358e639c31211"
+    },
+    {
+      "name": "simulate.py",
+      "sha256": "d44d82d207d1f6c57f90dffba31841ed4c2cbeb714ef6eab9801ad46c6407c55"
+    },
+    {
+      "name": "strategy.py",
+      "sha256": "d5c67c34f9630c6237d278b9402f3b1c97666c6c139fe281f7947947b5251ac2"
+    },
+    {
+      "name": "frontiers.py",
+      "sha256": "7aa360f60f421d53b48062809643b801d490af93b3d689d48bca90bea137bfc2"
+    },
+    {
+      "name": "protocol.json",
+      "sha256": "e1f8461ebfed240fe270c23a3e41f6ca2db5dd42448ec8f82c74ca782ae72b36"
+    }
+  ],
+  "room_profile_sha256": "95b0b4f7edb32afc6e3e4c17ce01db51ec8288e93cf73bf1e3272ff52fa6fb77"
+}

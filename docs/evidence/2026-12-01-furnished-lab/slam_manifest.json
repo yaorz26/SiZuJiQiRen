@@ -1,0 +1,88 @@
+{
+  "kind": "simulation_with_scripted_trajectories",
+  "revision": "6fcb687b71492c11254e18dd35aaf926bd5c36b4",
+  "seeds": [
+    11,
+    22,
+    33,
+    44,
+    55
+  ],
+  "trials": 25,
+  "command": [
+    "D:\\yaorz\\tools\\python_new\\python.exe",
+    "-m",
+    "src.go2_exploration.lab_slam.run",
+    "--room-profile",
+    "src/go2_exploration/lab_sim/room_profile.json",
+    "--out",
+    "E:\\unitree_go2\\simulation\\dual_robot_lab\\furnished-slam-2026-12-01"
+  ],
+  "system": "Windows-11-10.0.26200-SP0",
+  "python": "3.13.7",
+  "numpy": "2.4.4",
+  "scipy": "1.17.1",
+  "sources": [
+    {
+      "file": "src\\go2_exploration\\lab_slam\\__init__.py",
+      "sha256": "6428429435f2b16b46e00065f74e222862f070d8f3dc3b7d081256450208b1ae"
+    },
+    {
+      "file": "src\\go2_exploration\\lab_slam\\consensus.py",
+      "sha256": "1655be0b52e74f64ee0db00e6b039032754da9d7671a5d722e32609342fc3660"
+    },
+    {
+      "file": "src\\go2_exploration\\lab_slam\\experiment.py",
+      "sha256": "83b4d82b1e464068e56a1add58b657bcb03e53c2b855fd59cb3836acc05a9f60"
+    },
+    {
+      "file": "src\\go2_exploration\\lab_slam\\graph.py",
+      "sha256": "9382c33f6c63354963f9352a669ff6d9fcfd8c0f6893e56726e04e19ef4212cf"
+    },
+    {
+      "file": "src\\go2_exploration\\lab_slam\\mapping.py",
+      "sha256": "033d61f762c1b62b3c2b81634e7791e0b86bee82af838db99f1d94106e58b942"
+    },
+    {
+      "file": "src\\go2_exploration\\lab_slam\\plots.py",
+      "sha256": "d085a8e58e59669fd89371c402346569da1a3b988b81745f2410e3a3301df43b"
+    },
+    {
+      "file": "src\\go2_exploration\\lab_slam\\records.py",
+      "sha256": "f52d7f11bc8eda6ac2822d6ff5acc1c6e255f070ad45e9136d341d7badc5e5f6"
+    },
+    {
+      "file": "src\\go2_exploration\\lab_slam\\registration.py",
+      "sha256": "def7a46585704e8472cfa6ee0bc03b4b5d66cba0fcce4c49a135c07bc812551d"
+    },
+    {
+      "file": "src\\go2_exploration\\lab_slam\\run.py",
+      "sha256": "71bbcf4f1d8ebdf9f33ee6c197ad1c4f846f0940780285a0984c02041b4bbfcf"
+    },
+    {
+      "file": "src\\go2_exploration\\lab_slam\\se2.py",
+      "sha256": "44becc674daffac252fccd6487aa7cd89f1fd316ee0a94ab64999ddc08f04531"
+    },
+    {
+      "file": "src\\go2_exploration\\lab_slam\\protocol.json",
+      "sha256": "b9f4c7f407915addc9910e3d69f6b376ed85dd45f4f5c5d6cab5a31640a3d8d0"
+    },
+    {
+      "file": "src\\go2_exploration\\lab_sim\\model.py",
+      "sha256": "2da49e3953d3439237d04f84ee7a4864df8552e5f7410f029db016f57325e06e"
+    },
+    {
+      "file": "src\\go2_exploration\\lab_sim\\protocol.json",
+      "sha256": "e1f8461ebfed240fe270c23a3e41f6ca2db5dd42448ec8f82c74ca782ae72b36"
+    },
+    {
+      "file": "src\\go2_exploration\\lab_sim\\run.py",
+      "sha256": "c12cf87398b8b9357eb19ffac3bcdc33856301132f820b65e9e358e639c31211"
+    },
+    {
+      "file": "src\\go2_exploration\\lab_sim\\room.py",
+      "sha256": "131a4dd7d2acdb1b13e2da3e9a568676340b385bab2ae8828b2e752ef09bac11"
+    }
+  ],
+  "room_profile_sha256": "95b0b4f7edb32afc6e3e4c17ce01db51ec8288e93cf73bf1e3272ff52fa6fb77"
+}

@@ -1,0 +1,11 @@
+﻿profile,scene,mode,runs,aligned,false_runs,r2_ate_median_m
+baseline,revisit,single,5,5,0,0.8718311466032056
+baseline,revisit,vote,5,5,0,0.3389283179300234
+baseline,revisit,outage,5,5,0,0.3389283179300234
+baseline,alias,single,5,5,5,7.71096370134051
+baseline,alias,vote,5,0,0,
+furnished,revisit,single,5,5,0,1.4670032570893632
+furnished,revisit,vote,5,5,0,1.3613389879889997
+furnished,revisit,outage,5,5,0,1.3613389879889997
+furnished,alias,single,5,5,5,7.807423138916767
+furnished,alias,vote,5,0,0,

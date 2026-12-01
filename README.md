@@ -6,6 +6,7 @@ TF 桥接、SLAM 启动配置和现场数据采集脚本。
 结项主线为[双机纸箱迷宫二维协同探索](docs/closure_lab_experiment.md)，包含批量仿真入口、
 场景配置、对照结果、轨迹、雷达回波和占据地图。
 补充的[双机分布式 SLAM 实验](docs/closure_distributed_slam.md)覆盖未知初始对齐、邻域回环确认和断链恢复。
+[增强房间仿真](docs/closure_furnished_lab.md)加入带门洞的隔墙、家具和传感器扰动，并提供原始场景对照。
 
 项目计划只维护 [docs/PLAN.md](docs/PLAN.md)；历史计划与指导见
 [归档目录](docs/archive/README.md)，不再作为行动依据。
