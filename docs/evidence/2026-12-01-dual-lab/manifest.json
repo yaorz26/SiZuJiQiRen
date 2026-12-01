@@ -1,0 +1,54 @@
+{
+  "data_kind": "planar_simulation",
+  "command": [
+    "D:\\yaorz\\tools\\python_new\\python.exe",
+    "-m",
+    "src.go2_exploration.lab_sim.run",
+    "--out",
+    "E:\\unitree_go2\\simulation\\dual_robot_lab\\closure-2026-12-01"
+  ],
+  "revision": "64195258ed055febd734163f36094e351b0bf9b2",
+  "changed_tracked_sources": [],
+  "seeds": [
+    11,
+    22,
+    33,
+    44,
+    55
+  ],
+  "trial_count": 35,
+  "system": "Windows-11-10.0.26200-SP0",
+  "python": "3.13.7",
+  "numpy": "2.4.4",
+  "scipy": "1.17.1",
+  "sources": [
+    {
+      "name": "__init__.py",
+      "sha256": "a5fc5f5c54fe79bf836985a9ee7cd67b0677ff8e7c83452961f34ca00634f008"
+    },
+    {
+      "name": "model.py",
+      "sha256": "2da49e3953d3439237d04f84ee7a4864df8552e5f7410f029db016f57325e06e"
+    },
+    {
+      "name": "run.py",
+      "sha256": "cd755d791ffaa2d46dea369c46e739d4fcbf06b2fe91c30df69a5d6e3775dec7"
+    },
+    {
+      "name": "simulate.py",
+      "sha256": "8efad8d831cd26f3f69b1041d926eaff63a3251ff28e4c2e9c72daddd3dec1e3"
+    },
+    {
+      "name": "strategy.py",
+      "sha256": "d5c67c34f9630c6237d278b9402f3b1c97666c6c139fe281f7947947b5251ac2"
+    },
+    {
+      "name": "frontiers.py",
+      "sha256": "7aa360f60f421d53b48062809643b801d490af93b3d689d48bca90bea137bfc2"
+    },
+    {
+      "name": "protocol.json",
+      "sha256": "e1f8461ebfed240fe270c23a3e41f6ca2db5dd42448ec8f82c74ca782ae72b36"
+    }
+  ]
+}

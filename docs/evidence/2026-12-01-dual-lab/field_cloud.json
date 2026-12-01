@@ -1,0 +1,20 @@
+{
+  "data_kind": "historical_single_go2_pointcloud",
+  "bag": "/mnt/e/unitree_go2/experiments/2026-11-18_two_boxes_go2_replacement_01/two_boxes_static_gap86_184933_57204/bag/bag_0.db3",
+  "bag_sha256": "8dd0f8ce801ffc45db0222f011ff24817db775527e135835dee4db2038c1f7ac",
+  "topic": "/utlidar/cloud_base",
+  "frame_id": "base_link",
+  "window_start_s": 10.0,
+  "window_duration_s": 0.6,
+  "frames": 9,
+  "finite_points": 14753,
+  "selected_points": 1648,
+  "z_range_m": [
+    -0.2,
+    1.0
+  ],
+  "horizontal_range_m": [
+    0.2,
+    5.0
+  ]
+}

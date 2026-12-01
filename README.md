@@ -3,6 +3,9 @@
 面向 Ubuntu / ROS 2 Humble 的 Go2 实验工作区，包含状态记录、点云处理、
 TF 桥接、SLAM 启动配置和现场数据采集脚本。
 
+结项主线为[双机纸箱迷宫二维协同探索](docs/closure_lab_experiment.md)，包含批量仿真入口、
+场景配置、对照结果、轨迹、雷达回波和占据地图。
+
 项目计划只维护 [docs/PLAN.md](docs/PLAN.md)；历史计划与指导见
 [归档目录](docs/archive/README.md)，不再作为行动依据。
 
@@ -32,6 +35,7 @@ git submodule update --init --recursive
 | `src/go2_state_logger` | 机器人状态记录 |
 | `src/go2_slam_bringup` | 时钟对齐、运动补偿扫描与二维 SLAM 启动配置 |
 | `src/go2_exploration` | 单狗前沿探索仿真、目标预览和手柄接管验证 |
+| `src/go2_exploration/lab_sim` | 实验室纸箱迷宫双机二维仿真、批量评估与结项出图 |
 | `src/go2_cloud_map_projector` | 将三维点云投影为二维占据栅格 |
 | `src/go2_kiss_icp_bringup` | Go2 KISS-ICP 里程计与地图投影配置（候选路线） |
 | `scripts/` | 现场录制、连续性观察、回放、地图保存与质量评估 |
