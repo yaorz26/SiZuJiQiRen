@@ -3,10 +3,9 @@
 面向 Ubuntu / ROS 2 Humble 的 Go2 实验工作区，包含状态记录、点云处理、
 TF 桥接、SLAM 启动配置和现场数据采集脚本。
 
-结项主线为[双机纸箱迷宫二维协同探索](docs/closure_lab_experiment.md)，包含批量仿真入口、
-场景配置、对照结果、轨迹、雷达回波和占据地图。
-补充的[双机分布式 SLAM 实验](docs/closure_distributed_slam.md)覆盖未知初始对齐、邻域回环确认和断链恢复。
-[增强房间仿真](docs/closure_furnished_lab.md)加入带门洞的隔墙、家具和传感器扰动，并提供原始场景对照。
+结项主线为[增强房间双机二维协同探索与分布式 SLAM](docs/closure_furnished_lab.md)。
+报告汇总增强房间的 35 次探索与 25 次 SLAM 仿真，含图件、结果表和复现入口。
+原始理想场景和上一版 SLAM 对照见[历史基线归档](docs/archive/2026-12-01-ideal-baselines/README.md)。
 
 项目计划只维护 [docs/PLAN.md](docs/PLAN.md)；历史计划与指导见
 [归档目录](docs/archive/README.md)，不再作为行动依据。

@@ -1,8 +1,10 @@
 # 双机分布式二维 SLAM 与邻域回环
 
-本补充实验使用协同探索主实验的 9.60 × 7.20 m 分岔纸箱迷宫。两台虚拟机器人从各自的坐标原点开始，用合成二维雷达和带漂移的里程计维护局部轨迹、位姿图与占据地图。机器人间的初始相对位置和朝向由回环估计，仿真真值用于传感器生成和离线评分。补充实验用预设采集轨迹控制两机重访和不重访的条件。[协同探索主实验](closure_lab_experiment.md) · [补充实验协议](../src/go2_exploration/lab_slam/protocol.json)
+原始简化场景 SLAM 实验归档。当前结项数据见[增强房间报告](../../closure_furnished_lab.md)。
 
-[增强房间对照](closure_furnished_lab.md)补充连续几何、雷达扫掠畸变、漏束和相关里程计误差下的合图及失败案例。
+本补充实验使用协同探索主实验的 9.60 × 7.20 m 分岔纸箱迷宫。两台虚拟机器人从各自的坐标原点开始，用合成二维雷达和带漂移的里程计维护局部轨迹、位姿图与占据地图。机器人间的初始相对位置和朝向由回环估计，仿真真值用于传感器生成和离线评分。补充实验用预设采集轨迹控制两机重访和不重访的条件。[原始协同探索](closure_lab_experiment.md) · [补充实验协议](../../../src/go2_exploration/lab_slam/protocol.json)
+
+[增强房间对照](../../closure_furnished_lab.md)补充连续几何、雷达扫掠畸变、漏束和相关里程计误差下的合图及失败案例。
 
 ## 方法
 
@@ -56,6 +58,6 @@ python -m src.go2_exploration.lab_slam.run --out /path/to/experiment-drive/distr
 python -m src.go2_exploration.lab_slam.plots /path/to/experiment-drive/distributed-slam
 ```
 
-正式结果位于 `E:/unitree_go2/simulation/dual_robot_lab/distributed-slam-2026-12-01/`。`observations.npz` 包含模拟扫描、增量里程计和评估真值。每次运行的 `matches.csv` 含两端几何核验、接收决定和后验误差，`messages.csv` 记录点对点消息，`optimization.csv` 记录图优化轮次与残差，`estimates.npz` 和 `maps.npz` 保存轨迹、接收帧对、独立地图和可用的融合图。`figures/` 提供 PNG 和 SVG。[代码与环境清单](evidence/2026-12-01-distributed-slam/manifest.json)
+原始结果位于 `E:/unitree_go2/simulation/dual_robot_lab/archive/2026-12-01-ideal-baselines/distributed-slam-2026-12-01/`。`observations.npz` 包含模拟扫描、增量里程计和评估真值。每次运行的 `matches.csv` 含两端几何核验、接收决定和后验误差，`messages.csv` 记录点对点消息，`optimization.csv` 记录图优化轮次与残差，`estimates.npz` 和 `maps.npz` 保存轨迹、接收帧对、独立地图和可用的融合图。`figures/` 提供 PNG 和 SVG。[代码与环境清单](evidence/2026-12-01-distributed-slam/manifest.json)
 
 本实验验证两节点在受控几何下的协同定位与建图。配准从四个等间隔航向尝试，走廊对称、缺少几何结构以及更大漂移时可能拒绝正确回环或产生错误匹配。通信通过进程内点对点消息模拟，共识需要两端参与。实机联网、主动探索中在线启用该 SLAM、三台以上的共识以及三维语义建图属于其他验证范围。

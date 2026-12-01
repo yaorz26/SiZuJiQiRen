@@ -4,34 +4,18 @@ import argparse
 import json
 from pathlib import Path
 
-from matplotlib.patches import Patch, Polygon
+from matplotlib.patches import Patch
 import numpy as np
 
 from .model import Lab
-from .plots import (Figures, LIGHT, MUTED, NORM, OCCUPANCY, ROBOTS, map_legend, plt, read_rows,
-                    show_grid, style, trend_axes)
+from .plots import (Figures, MUTED, NORM, OCCUPANCY, ROBOTS, ROOM_SURFACES, map_legend, plt, read_rows,
+                    room_geometry, show_grid, style, trend_axes)
 from .room import RoomLab
 from .run import write_csv
 
 
-SURFACES = {'wall': '#637788', 'partition': '#637788', 'cabinet': '#718F9D', 'table_leg': '#56615C',
-            'loose_carton': '#BE9259', 'carton': '#BE9259', 'moving_cart': '#B6533B', 'robot': ROBOTS[1]}
-
-
 def read_json(path):
     return json.loads(path.read_text(encoding='utf-8'))
-
-
-def room_geometry(ax, lab, moving=()):
-    for obj in [*lab.surfaces, *moving]:
-        corners = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * np.array(obj.size) / 2
-        c, s = np.cos(obj.yaw), np.sin(obj.yaw)
-        corners = corners @ np.array([[c, s], [-s, c]]) + obj.center
-        ax.add_patch(Polygon(corners, facecolor=SURFACES[obj.name], edgecolor='white', linewidth=.35, alpha=.88))
-    ax.set(xlim=(0, lab.width*lab.resolution), ylim=(0, lab.height*lab.resolution), aspect='equal',
-           xlabel='实验室 x / m', ylabel='实验室 y / m')
-    ax.grid(color=LIGHT, linewidth=.55)
-    ax.set_axisbelow(True)
 
 
 class RoomFigures(Figures):
@@ -64,7 +48,7 @@ class RoomFigures(Figures):
                 xy = (np.array([x, y])+.5)*room.resolution
                 right.scatter(*xy, color=ROBOTS[i], s=42, edgecolors='white', zorder=3)
                 right.annotate(f'R{i+1}', xy, xytext=(4, -13), textcoords='offset points', color=ROBOTS[i], fontsize=9)
-        handles = [Patch(facecolor=SURFACES[key], label=label) for key, label in
+        handles = [Patch(facecolor=ROOM_SURFACES[key], label=label) for key, label in
                    [('wall','墙与隔墙'), ('carton','纸箱'), ('cabinet','柜体'), ('table_leg','桌腿')]]
         fig.legend(handles=handles, ncol=4, loc='lower right', bbox_to_anchor=(.97,.031), fontsize=9)
         self.save(fig, '17_furnished_room_layout', '纸箱迷宫与实验室房间布置',

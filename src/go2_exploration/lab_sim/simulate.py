@@ -271,7 +271,7 @@ class Simulation:
             separation = math.dist(*(robot.position for robot in self.robots)) * self.resolution
             self.min_separation = min(self.min_separation, separation)
 
-    def run(self):
+    def run(self, on_map=None):
         duration = self.protocol['duration_ticks']
         snapshot_steps = {0, duration // 3, 2 * duration // 3, duration}
         for self.tick in range(duration + 1):
@@ -292,6 +292,8 @@ class Simulation:
             if self.tick in snapshot_steps:
                 self.snapshots.append((self.time, shared_grid))
             self.record(shared_grid)
+            if on_map is not None:
+                on_map(self.tick, shared_grid)
             if self.tick < duration and self.tick % 2 == 0:
                 self.schedule(shared_grid)
         return self.metrics()

@@ -1,13 +1,15 @@
 # 双机纸箱迷宫协同探索
 
+原始理想条件实验归档。当前结项数据见[增强房间报告](../../closure_furnished_lab.md)。
+
 两台虚拟机器人在无预置地图的实验室内采集二维雷达观测，分别维护局部占据图。服务器利用已知初始相对位姿对齐地图，融合后进行前沿任务分配。结项版本包含独立可运行的二维仿真、对照实验及历史单机证据。
 
 [双机分布式 SLAM 与邻域回环补充实验](closure_distributed_slam.md)在同一纸箱迷宫中单独评估未知初始对齐、里程计漂移和点对点通信，附图 12–16 和对应结果表。
-[增强房间对照](closure_furnished_lab.md)使用相同策略和随机种子，在有家具、雷达缺测和通信扰动的房间中复测。
+[增强房间对照](../../closure_furnished_lab.md)使用相同策略和随机种子，在有家具、雷达缺测和通信扰动的房间中复测。
 
 ## 场景和策略
 
-- 统一使用 9.60 × 7.20 m 的虚拟房间、0.45 × 0.45 m 的纸箱占地和 0.15 m 栅格。折线路线使用三排共 27 个纸箱，分岔通道使用五排共 28 个纸箱。尺寸是本轮仿真设定。原点在平面图左下，横轴向右，纵轴向上。[场景配置](../src/go2_exploration/lab_sim/protocol.json) · [布置坐标表](evidence/2026-12-01-dual-lab/carton_positions.csv)
+- 统一使用 9.60 × 7.20 m 的虚拟房间、0.45 × 0.45 m 的纸箱占地和 0.15 m 栅格。折线路线使用三排共 27 个纸箱，分岔通道使用五排共 28 个纸箱。尺寸是本轮仿真设定。原点在平面图左下，横轴向右，纵轴向上。[场景配置](../../../src/go2_exploration/lab_sim/protocol.json) · [布置坐标表](evidence/2026-12-01-dual-lab/carton_positions.csv)
 - 单机组使用 R1 的共同起点。双机组使用同一对起点和同一组雷达、运动参数。固定分区组共享地图，前沿目标按房间中线归属。动态组共享地图，按可观测未知区域、路径代价和障碍余量竞标，抑制相近目标，路由阻塞时释放目标。各组使用同一前沿判定和规划流程。
 - 模拟雷达为 360°、144 束、2.40 m 量程，回波距离噪声标准差 0.018 m。虚拟底盘每 0.30 s 最多移动一个栅格，每 0.60 s 扫描，每 1.20 s 上报局部地图。R2 局部坐标系相对共享坐标存在 90° 朝向差。地图初始未知，只通过各机扫描更新。
 - 每种正常通信策略在每个场景以种子 11、22、33、44、55 各跑一次。每次固定 108 s，覆盖达标后继续留存日志。断链组在分岔通道额外运行 5 次，自 15 s 至 33 s 暂停 R2 上报，R2 用自身地图选择目标，恢复时立即重新上报。正式样本共 35 次。
@@ -40,13 +42,13 @@
 | [07 策略对照](evidence/2026-12-01-dual-lab/07_strategy_comparison.png) | 达标耗时、最终覆盖率、障碍 IoU、累计距离的逐次分布 |
 | [08 通信中断](evidence/2026-12-01-dual-lab/08_link_outage.png) | 正常和断链时的服务器地图覆盖与配对耗时 |
 | [09 历史 Go2 双箱点云](evidence/2026-12-01-dual-lab/09_historical_go2_pointcloud.png) | 11 月 18 日单机双箱静止记录，`base_link`，9 帧共筛选 1,648 点。[点云数据来源](evidence/2026-12-01-dual-lab/field_cloud.json) |
-| [10 历史 Go2 往返轨迹](evidence/2026-12-01-dual-lab/10_historical_go2_trajectory.png) | 11 月 18 日单机原厂里程计，951 个采样。[现场归档](field_results_2026-11-18.md) |
+| [10 历史 Go2 往返轨迹](evidence/2026-12-01-dual-lab/10_historical_go2_trajectory.png) | 11 月 18 日单机原厂里程计，951 个采样。[现场归档](../../field_results_2026-11-18.md) |
 
 外盘 `figures/11_dual_robot_replay.gif` 回放分岔通道动态组种子 11，左侧显示实际保存的仿真轨迹和雷达回波，右侧从同一批雷达观测重建服务器地图。
 
 ## 复现与数据
 
-在本仓库根目录运行，Python 3.10 或更新版本。Windows 上的本批次结果在 `E:/unitree_go2/simulation/dual_robot_lab/closure-2026-12-01/`。Linux 上可选用已验证可写的 Elements 挂载目录。复跑时将目标设为尚未存在的新运行目录，父目录需提前建立。
+在本仓库根目录运行，Python 3.10 或更新版本。Windows 上的本批次结果在 `E:/unitree_go2/simulation/dual_robot_lab/archive/2026-12-01-ideal-baselines/closure-2026-12-01/`。Linux 上可选用已验证可写的 Elements 挂载目录。复跑时将目标设为尚未存在的新运行目录，父目录需提前建立。
 
 ```bash
 python -m pip install -r src/go2_exploration/lab_sim/requirements.txt

@@ -11,10 +11,11 @@ import matplotlib.pyplot as plt
 from matplotlib import font_manager as fonts
 from matplotlib.colors import BoundaryNorm, ListedColormap
 from matplotlib.lines import Line2D
-from matplotlib.patches import Rectangle
+from matplotlib.patches import Polygon, Rectangle
 import numpy as np
 
 from .model import Lab
+from .room import RoomLab
 
 
 INK = '#172B40'
@@ -25,6 +26,8 @@ STRATEGY = {'single': ('单机', '#577287'), 'fixed': ('双机固定分区', '#3
             'auction': ('双机动态分配', '#B64E26')}
 OCCUPANCY = ListedColormap(['#C9D3DE', '#FDFDF9', '#263C52'])
 NORM = BoundaryNorm([-1.5, -.5, 50, 101], OCCUPANCY.N)
+ROOM_SURFACES = {'wall': '#637788', 'partition': '#637788', 'cabinet': '#718F9D', 'table_leg': '#56615C',
+                 'loose_carton': '#BE9259', 'carton': '#BE9259', 'moving_cart': '#B6533B', 'robot': ROBOTS[1]}
 
 
 def style(font_path):
@@ -46,7 +49,9 @@ class Figures:
         self.out = out
         self.protocol = json.loads((root / 'protocol.json').read_text(encoding='utf-8'))
         self.result = json.loads((root / 'results.json').read_text(encoding='utf-8'))
-        self.labs = {scene: Lab(self.protocol, scene) for scene in self.protocol['scenes']}
+        room = self.protocol.get('room')
+        self.labs = {scene: RoomLab(self.protocol, scene, room) if room else Lab(self.protocol, scene)
+                     for scene in self.protocol['scenes']}
         self.seed = self.protocol['seeds'][0] if len(self.result['trials']) > 7 else 7
 
     def trial(self, scene, strategy='auction', network='nominal'):
@@ -73,9 +78,14 @@ class Figures:
                 theta = angle * np.pi / 2
                 ax.arrow(px, py, .46 * np.cos(theta), .46 * np.sin(theta), color=ROBOTS[i],
                          width=.02, head_width=.14, length_includes_head=True, zorder=3)
-            ax.set_title(f'{lab.scene["title"]}  ·  {len(lab.cartons)} 个纸箱', loc='left', pad=10)
-        self.save(fig, '01_carton_maze_layout', '实验室纸箱迷宫布置',
-                  '虚拟房间 9.60 × 7.20 m，纸箱平面尺寸 0.45 × 0.45 m。R1、R2 为起点，箭头表示初始朝向。')
+            cartons = len(lab.cartons)
+            if isinstance(lab, RoomLab):
+                cartons = sum(surface.name in ('carton', 'loose_carton') for surface in lab.surfaces)
+            ax.set_title(f'{lab.scene["title"]}  ·  {cartons} 个纸箱', loc='left', pad=10)
+        note = ('虚拟房间 9.60 × 7.20 m，含纸箱、隔墙和家具。R1、R2 为起点，箭头表示初始朝向。'
+                if self.protocol.get('room') else
+                '虚拟房间 9.60 × 7.20 m，纸箱平面尺寸 0.45 × 0.45 m。R1、R2 为起点，箭头表示初始朝向。')
+        self.save(fig, '01_carton_maze_layout', '实验室纸箱迷宫布置', note)
 
     def lidar(self):
         lab = self.labs['branches']
@@ -217,7 +227,7 @@ class Figures:
             band(left, *self.series(self.rows(scene, 'auction', network)), label, color)
         left.axvspan(start, stop, color='#E1A579', alpha=.22, label='R2 断链窗口')
         left.axhline(90, color=MUTED, lw=.8, ls='--')
-        left.set_xlim(0, 68)
+        left.set_xlim(0, self.protocol['tick_s'] * self.protocol['duration_ticks'] if self.protocol.get('room') else 68)
         left.set_ylim(0, 104)
         trend_axes(left, '服务器收到的地图', '探索时间 / s', '观测覆盖率 / %')
         left.legend(loc='lower right', fontsize=9)
@@ -282,6 +292,8 @@ def read_rows(path):
 
 
 def geometry(ax, lab):
+    if isinstance(lab, RoomLab):
+        return room_geometry(ax, lab)
     r = lab.resolution
     ax.add_patch(Rectangle((0, 0), lab.width * r, lab.height * r, facecolor='#F8F7F2', edgecolor=INK, lw=1.4))
     for x, y, size in lab.cartons:
@@ -295,6 +307,18 @@ def geometry(ax, lab):
     ax.set_xlabel('实验室 x / m')
     ax.set_ylabel('实验室 y / m')
     ax.grid(color='#8D9CA9', linewidth=.4, alpha=.34)
+    ax.set_axisbelow(True)
+
+
+def room_geometry(ax, lab, moving=()):
+    for obj in [*lab.surfaces, *moving]:
+        corners = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * np.array(obj.size) / 2
+        c, s = np.cos(obj.yaw), np.sin(obj.yaw)
+        corners = corners @ np.array([[c, s], [-s, c]]) + obj.center
+        ax.add_patch(Polygon(corners, facecolor=ROOM_SURFACES[obj.name], edgecolor='white', linewidth=.35, alpha=.88))
+    ax.set(xlim=(0, lab.width*lab.resolution), ylim=(0, lab.height*lab.resolution), aspect='equal',
+           xlabel='实验室 x / m', ylabel='实验室 y / m')
+    ax.grid(color=LIGHT, linewidth=.55)
     ax.set_axisbelow(True)
 
 

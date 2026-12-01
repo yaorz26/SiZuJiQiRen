@@ -1,0 +1,36 @@
+{
+  "profile": "enhanced_furnished_room",
+  "published_revision": "6fcb687",
+  "checks": [
+    {
+      "suite": "exploration",
+      "trials": 35,
+      "files_identical": 405,
+      "types": {
+        ".json": 37,
+        ".pgm": 95,
+        ".yaml": 95,
+        ".csv": 108,
+        ".npz": 70
+      },
+      "revision": "e6d596ec4f2b86b5fa69e3993e2384c9db4fab0b",
+      "published_dir": "furnished-exploration-2026-12-01",
+      "verification_dir": "furnished-verification-2026-12-01/exploration",
+      "results_sha256": "e9bf99cb92df12591cc8c07fbf2c4e970bf088098f938096874b7dd1ebaa8180"
+    },
+    {
+      "suite": "slam",
+      "trials": 25,
+      "files_identical": 189,
+      "types": {
+        ".json": 27,
+        ".npz": 60,
+        ".csv": 102
+      },
+      "revision": "e6d596ec4f2b86b5fa69e3993e2384c9db4fab0b",
+      "published_dir": "furnished-slam-2026-12-01",
+      "verification_dir": "furnished-verification-2026-12-01/slam",
+      "results_sha256": "42ea2eb858150283add900102571a00b9d7f259759bdb4ccd5489d0d7a58c8be"
+    }
+  ]
+}

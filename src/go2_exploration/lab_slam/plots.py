@@ -8,7 +8,8 @@ from matplotlib.patches import Rectangle
 import numpy as np
 
 from ..lab_sim.model import Lab, read_protocol
-from ..lab_sim.plots import (Figures, LIGHT, MUTED, NORM, OCCUPANCY, ROBOTS, map_legend, plt,
+from ..lab_sim.room import RoomLab
+from ..lab_sim.plots import (Figures, LIGHT, MUTED, NORM, OCCUPANCY, ROBOTS, map_legend, plt, room_geometry,
                              read_rows, style, trend_axes)
 from .se2 import compose, transform
 
@@ -24,6 +25,7 @@ class SlamFigures(Figures):
         self.root = root
         self.out = out
         self.result = json.loads((root / 'results.json').read_text(encoding='utf-8'))
+        self.room = json.loads((root / 'protocol.json').read_text(encoding='utf-8')).get('room')
         self.seed = json.loads((root / 'manifest.json').read_text(encoding='utf-8'))['seeds'][0]
 
     def trial(self, scene, mode=None):
@@ -60,7 +62,8 @@ class SlamFigures(Figures):
     def loop_evidence(self):
         fig, axes = plt.subplots(2, 2, figsize=(12.9, 8.1))
         fig.subplots_adjust(left=.088, right=.974, bottom=.098, top=.79, wspace=.30, hspace=.43)
-        lab = Lab(read_protocol(), 'branches')
+        config = read_protocol()
+        lab = RoomLab(config, 'branches', self.room) if self.room else Lab(config, 'branches')
         examples = [('revisit', 'vote', '共同重访 · 接受的正确候选'),
                     ('alias', 'single', '相似通道 · 单侧基线接受的误配')]
         for (scene, mode, title), (left, right) in zip(examples, axes, strict=True):
@@ -74,10 +77,13 @@ class SlamFigures(Figures):
                 left.text(.5, .5, '本轮没有该类型的已接收候选', ha='center', transform=left.transAxes)
                 continue
             pair = max(selected, key=lambda row: float(row['forward_score']))
-            for x, y, width in lab.cartons:
-                cell = lab.resolution
-                left.add_patch(Rectangle((x*cell, y*cell), width*cell, width*cell,
-                                         facecolor='#D3B38B', edgecolor='#A77F55', lw=.45, alpha=.65))
+            if self.room:
+                room_geometry(left, lab)
+            else:
+                for x, y, width in lab.cartons:
+                    cell = lab.resolution
+                    left.add_patch(Rectangle((x*cell, y*cell), width*cell, width*cell,
+                                             facecolor='#D3B38B', edgecolor='#A77F55', lw=.45, alpha=.65))
             with np.load(self.trial(scene) / 'observations.npz') as data:
                 indices = [int(pair[f'robot_{i}_frame']) for i in (1, 2)]
                 for i, index in enumerate(indices, 1):
