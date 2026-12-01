@@ -60,6 +60,12 @@ class Site:
         digest = hashlib.sha256(json.dumps(d,sort_keys=True).encode()).hexdigest()
         return cls(math.floor(w/RES+1e-6), math.floor(h/RES+1e-6), cut, r, starts, ids, digest)
 
+    def drive_topic(self,role,mode,axis):
+        if role not in ROLES or mode not in ('field','probe') or axis not in ('crawl','forward','turn'):
+            raise ValueError('Unknown physical drive configuration')
+        profile=axis if mode=='probe' else 'explore'
+        return f'/dual_field/{role}/{mode}/{profile}/site_{self.digest[:24]}/cmd_vel'
+
     @property
     def shape(self):
         return self.height, self.width
@@ -131,7 +137,7 @@ def route(site, role, local, other, pose, previous=None, visited=()):
     while queue:
         cell=queue.popleft()
         row,col=cell
-        if adj[cell]<=site.radius+.30 and math.hypot(row-r,col-c)*RES>=.50:
+        if adj[cell]<=site.radius+.30 and (previous==cell or math.hypot(row-r,col-c)*RES>=.50):
             if previous==cell or all(math.dist(cell,v)*RES>.45 for v in visited):
                 if best is None or previous==cell:
                     best=cell
@@ -211,5 +217,5 @@ class Proximity:
         # Swept disk and braking margin are configured in radius.
         if np.any(m<=radius+.10):
             return False
-        needed=range(12) if abs(cmd[1])>.02 else (4,5,6,7)
+        needed=range(12) if cmd[0]==0. or abs(cmd[1])>.02 else (4,5,6,7)
         return all(np.isfinite(m[i]) for i in needed)

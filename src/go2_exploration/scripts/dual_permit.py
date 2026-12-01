@@ -20,13 +20,14 @@ def check_permit(filename,site_path,role,mode):
         if d.get(k) is not True:
             raise ValueError('Missing on-site check: '+k)
     if mode=='field':
-        if d.get('stop_and_takeover_trials',0)<3:
+        if type(d.get('stop_and_takeover_trials')) is not int or d['stop_and_takeover_trials']<3:
             raise ValueError('Need repeated local stop/takeover trials')
         a,b=(float(d[k]) for k in ('body_radius_m','worst_stop_m'))
         reserve=float(d['alignment_allowance_m'])
         if not (math.isfinite(a+b+reserve) and a>0 and b>0 and reserve>=.05
                 and a+b+reserve+.05<=site.radius):
             raise ValueError('Insufficient measured body/stop/alignment clearance')
-        if d.get('tested_speed_m_s',0)<.10 or d.get('tested_yaw_rad_s',0)<.25:
+        v,w=(float(d[k]) for k in ('tested_speed_m_s','tested_yaw_rad_s'))
+        if not (math.isfinite(v) and math.isfinite(w) and v>=.10 and w>=.25):
             raise ValueError('Clearance must be qualified at the requested speed/turn caps')
     return site

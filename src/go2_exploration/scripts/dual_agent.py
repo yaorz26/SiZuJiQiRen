@@ -5,7 +5,6 @@ from concurrent.futures import ThreadPoolExecutor
 import http.client
 import json
 import math
-from pathlib import Path
 import time
 import uuid
 
@@ -74,7 +73,8 @@ class Agent(Node):
         self.fused=self.create_publisher(OccupancyGrid,'~/map',mq)
         self.path_pub=self.create_publisher(RosPath,'~/path',1)
         self.preview=self.create_publisher(Twist,'~/velocity_preview',1)
-        self.drive=None if self.mode=='preview' else self.create_publisher(Twist,'~/cmd_vel',1)
+        self.drive=None if self.mode=='preview' else self.create_publisher(
+            Twist,self.site.drive_topic(self.role,self.mode,self.probe_axis),1)
         self.diag=self.create_publisher(String,'~/status',1)
         self.create_service(Trigger,'~/anchor',self.anchor_cb)
         self.create_service(SetBool,'~/enable',self.enable_cb)
@@ -86,7 +86,8 @@ class Agent(Node):
         self.pool=ThreadPoolExecutor(1)
         self.map_time=self.peer_until=self.arm_time=self.last_post=self.last_plan=-math.inf
         self.arm_ok=self.enabled=self.hub_changed=False
-        self.probe_end=0.
+        self.probe_end=self.session_end=self.progress_time=0.
+        self.progress_pose=None
         self.path=[]
         self.reached=[]
         self.goal=None
@@ -245,7 +246,10 @@ class Agent(Node):
             return resp
         else:
             self.enabled=True
-            self.probe_end=time.monotonic()+.5
+            self.progress_pose=self.pose
+            self.progress_time=time.monotonic()
+            self.session_end=self.progress_time+90.
+            self.probe_end=self.progress_time+.5
             resp.success=True
         resp.message=f'{self.mode}: enabled={self.enabled}'
         return resp
@@ -349,6 +353,13 @@ class Agent(Node):
                     cmd=(0.,0.)
                 else:
                     cmd={'crawl':(.06,0.),'forward':(.10,0.),'turn':(0.,.25)}[self.probe_axis]
+            if self.enabled and self.mode=='field':
+                if (math.dist(self.pose[:2],self.progress_pose[:2])>.05 or
+                    abs(math.remainder(self.pose[2]-self.progress_pose[2],2*math.pi))>.10):
+                    self.progress_time,self.progress_pose=now,self.pose
+                if now>=self.session_end or now-self.progress_time>4.:
+                    self.stop('run duration or progress limit')
+                    cmd=(0.,0.)
             if not self.clear(now,cmd):
                 self.stop('near obstacle or insufficient fresh angular coverage')
                 cmd=(0.,0.)

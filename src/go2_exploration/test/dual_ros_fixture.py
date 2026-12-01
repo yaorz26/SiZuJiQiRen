@@ -62,7 +62,8 @@ def main():
         if not state.get('anchored') and client.service_is_ready() and (not pending or pending.done()) and count%8==0:
             pending=client.call_async(Trigger.Request())
         if (state.get('team_ready') and any(v!=(0.,0.) for v in vel[-5:]) and ('field',4800) in got_map):
-            assert n.count_publishers('/api/sport/request')==0 and n.count_publishers('/dual_field/cmd_vel')==0
+            assert n.count_publishers('/api/sport/request')==0
+            assert not any(k.startswith('/dual_field/') and k.endswith('/cmd_vel') for k,_ in n.get_topic_names_and_types())
             (root/(role+'.ready')).touch()
         if (root/'peer-gone').exists() and not state.get('team_ready',True) and vel[-3:]==[(0.,0.)]*3:
             (root/(role+'.stopped')).touch()

@@ -50,6 +50,13 @@ case "$record_power_state" in
   1) record_regex="${record_regex}|^/lf/lowstate$" ;;
   *) printf 'GO2_RECORD_POWER_STATE must be 0 or 1.\n' >&2; exit 2 ;;
 esac
+if [[ ${GO2_RECORD_DUAL:-0} == 1 ]]; then
+  record_regex="${record_regex}|^/(map|dual_field/.*|guarded_velocity_bridge/armed|api/sport/request)$"
+  if [[ -n ${CLEARANCE_SCAN:-} ]]; then
+    [[ "$CLEARANCE_SCAN" =~ ^/[a-zA-Z0-9_/]+$ ]] || { echo 'Invalid clearance scan topic'; exit 2; }
+    record_regex="${record_regex}|^${CLEARANCE_SCAN}$"
+  fi
+fi
 data_root=${GO2_DATA_ROOT:-/media/yaorz/Elements/unitree_go2}
 python3 "$workspace_root/scripts/check_external_storage.py" --root "$data_root" --probe
 session_root="$data_root/experiments/${session_id}_${robot_id}"
@@ -120,6 +127,11 @@ metadata = {
     'source_timestamp_meaning': 'TO_CONFIRM',
     'result': 'NOT_YET_RECORDED',
 }
+if os.environ.get('GO2_RECORD_DUAL') == '1':
+    metadata.update(control_mode=os.environ.get('MODE', 'preview'), role=os.environ['ROLE'],
+                    direct_interface=os.environ['DOG_IF'], clearance_scan=os.environ.get('CLEARANCE_SCAN'),
+                    probe_axis=os.environ.get('PROBE_AXIS','crawl'), floor_z=os.environ.get('FLOOR_Z','-0.34'))
+    shutil.copy2(os.environ['SITE'], run_dir/'site.json')
 (run_dir / 'run_metadata.yaml').write_text(yaml.safe_dump(metadata, allow_unicode=True, sort_keys=False))
 (run_dir / 'events.csv').write_text('time_local,event,notes\n')
 (run_dir / 'source_status.txt').write_text(subprocess.run(
@@ -140,7 +152,7 @@ for config in (workspace / 'src').glob('go2*/config/*.yaml'):
 PY
 
 printf '\nRecording directory: %s\n' "$run_dir"
-printf 'Use manual remote control for the registered sequence. Ctrl+C stops recording.\n'
+printf 'Recorder is passive. Ctrl+C stops recording.\n'
 exec ros2 bag record --storage sqlite3 --output "$run_dir/bag" \
   --storage-preset-profile resilient \
   --storage-config-file "$run_dir/config/rosbag_sqlite.yaml" \

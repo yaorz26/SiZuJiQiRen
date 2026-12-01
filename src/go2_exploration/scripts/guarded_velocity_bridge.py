@@ -42,9 +42,10 @@ class VelocityBridge(Node):
         if source == 'lowstate_field':
             from dual_permit import check_permit
             self.field_mode = self.declare_parameter('field_mode', '').value
-            check_permit(self.declare_parameter('permit', '').value,
+            role = self.declare_parameter('role', '').value
+            site = check_permit(self.declare_parameter('permit', '').value,
                          self.declare_parameter('site', '').value,
-                         self.declare_parameter('role', '').value, self.field_mode)
+                         role, self.field_mode)
             if not physical:
                 raise ValueError('Use lowstate_preview for previews')
         self.probe_axis = self.declare_parameter('probe_axis', 'crawl').value
@@ -67,8 +68,7 @@ class VelocityBridge(Node):
         self.tx = self.create_publisher(Request, output, 1)
         self.cmd_topic = self.declare_parameter('velocity_topic', '/go2/navigation/cmd_vel').value
         if self.field_mode:
-            if self.cmd_topic != '/dual_field/cmd_vel':
-                raise ValueError('Field velocity must come from the local field adapter')
+            self.cmd_topic = site.drive_topic(role,self.field_mode,self.probe_axis)
             self.linear_limit = min(self.linear_limit, .10)
             self.yaw_limit = min(self.yaw_limit, .25)
             self.timeout = min(self.timeout, .35)

@@ -4,7 +4,7 @@ set -eu
 action=${1:-help}
 if [[ "$action" == hub ]]; then shift; exec ros2 run go2_exploration dual_hub.py "$@"; fi
 if [[ "$action" == status ]]; then exec curl -fsS --max-time 2 http://127.0.0.1:8765/status; fi
-if [[ "$action" == help ]]; then echo 'hub --site FILE [--record] | status | doctor | slam | agent | bridge'; exit 0; fi
+if [[ "$action" == help ]]; then echo 'hub --site FILE [--record] | status | doctor | slam | agent | bridge | record LABEL'; exit 0; fi
 : "${DOG_IF:?Set the direct Ethernet interface}"
 [[ "$DOG_IF" =~ ^[a-zA-Z0-9_.-]+$ && -d /sys/class/net/"$DOG_IF" && ! -d /sys/class/net/"$DOG_IF"/wireless && "$DOG_IF" != lo ]] || exit 2
 [[ "$(cat /sys/class/net/"$DOG_IF"/carrier)" == 1 ]] || { echo 'No Ethernet carrier'; exit 2; }
@@ -18,6 +18,11 @@ case "$action" in
       field=header.frame_id; if [[ "$topic" == /lf/lowstate ]]; then field=tick; fi
       echo "$topic"; timeout 10 ros2 topic echo "$topic" --once --qos-reliability best_effort --field "$field"
    done ;;
+ record)
+   : "${SITE:?Set measured site file}" "${ROLE:?Set r1 or r2}"
+   [[ "$ROLE" == r1 || "$ROLE" == r2 ]] && [[ -r "$SITE" && $# == 2 ]] || exit 2
+   export GO2_RECORD_DUAL=1 GO2_RECORD_POWER_STATE=1 GO2_ROBOT_ID="$ROLE"
+   exec bash "$(dirname "$0")/record_d1.sh" "$2" ;;
  slam) exec ros2 launch go2_slam_bringup go2_slam.launch.py ;;
  ros) shift; exec ros2 "$@" ;;
  agent|bridge)
