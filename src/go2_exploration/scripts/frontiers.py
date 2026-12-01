@@ -7,6 +7,15 @@ import numpy as np
 from scipy import ndimage
 
 
+def frontier_mask(grid, resolution, border_value=1):
+    """Return measured-free frontier cells in components at least 0.30 m long."""
+    free = (grid >= 0) & (grid <= 20)
+    frontier = free & ndimage.binary_dilation(grid < 0, border_value=border_value)
+    labels, _ = ndimage.label(frontier, structure=np.ones((3, 3)))
+    sizes = np.bincount(labels.ravel())
+    return frontier & (sizes[labels] * resolution >= .30)
+
+
 def select_goal(grid, resolution, origin, robot, visited=(), clearance=.36):
     """Return (world x, y, yaw), or None. Grid row 0 is OccupancyGrid's y=0."""
     if grid.ndim != 2 or not grid.size or not (resolution > 0 and clearance > 0):
@@ -23,10 +32,7 @@ def select_goal(grid, resolution, origin, robot, visited=(), clearance=.36):
     free = (grid >= 0) & (grid <= 20)
     if not free[y0, x0]:
         return None
-    frontier = free & ndimage.binary_dilation(grid < 0, border_value=1)
-    labels, _ = ndimage.label(frontier, structure=np.ones((3, 3)))
-    sizes = np.bincount(labels.ravel())
-    frontier &= sizes[labels] * resolution >= .30
+    frontier = frontier_mask(grid, resolution)
     if not frontier.any():
         return None
     # Leave room for the footprint even at diagonal cell corners and map edges.

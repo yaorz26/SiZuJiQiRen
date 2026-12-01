@@ -1,0 +1,40 @@
+{
+  "cell_m": 0.15,
+  "room_cells_xy": [64, 48],
+  "carton_side_cells": 3,
+  "robot_radius_m": 0.24,
+  "tick_s": 0.3,
+  "duration_ticks": 360,
+  "scan_period_ticks": 2,
+  "share_period_ticks": 4,
+  "lidar_beams": 144,
+  "lidar_range_m": 2.4,
+  "lidar_noise_sd_m": 0.018,
+  "target_fraction": 0.9,
+  "seeds": [11, 22, 33, 44, 55],
+  "outage": {"scene": "branches", "robot": 2, "start_tick": 50, "end_tick": 110},
+  "scenes": {
+    "zigzag": {
+      "title": "折线路线",
+      "starts_xy": [[7, 7], [12, 7]],
+      "frame_quarter_turns": [0, 1],
+      "carton_rows": [
+        {"first_xy": [19, 1], "axis": "y", "count": 9},
+        {"first_xy": [34, 20], "axis": "y", "count": 9},
+        {"first_xy": [49, 1], "axis": "y", "count": 9}
+      ]
+    },
+    "branches": {
+      "title": "分岔通道",
+      "starts_xy": [[26, 6], [37, 6]],
+      "frame_quarter_turns": [0, 1],
+      "carton_rows": [
+        {"first_xy": [13, 10], "axis": "y", "count": 8},
+        {"first_xy": [30, 17], "axis": "y", "count": 6},
+        {"first_xy": [47, 10], "axis": "y", "count": 8},
+        {"first_xy": [16, 31], "axis": "x", "count": 3},
+        {"first_xy": [38, 25], "axis": "x", "count": 3}
+      ]
+    }
+  }
+}
